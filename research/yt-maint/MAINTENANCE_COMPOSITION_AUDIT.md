@@ -143,3 +143,35 @@ now implemented too. The [full original-input three-day Go parent](GO_EVOLVED_OC
 now implemented. Its separate [research recipe/CLI v4](REPLAY_CLI.md#evolved-occupied-combat-three-day-profile-v4)
 is now implemented as well. Next is day-309/310 survivor/gateway port economy
 using retained rules/captures; do not repeat these phases/chains/CLI profiles.
+
+The [day309/310 survivor/gateway port phase](GO_SURVIVOR_PORTS.md) is now
+implemented using existing captures and Python rules:60 modeled phases,360
+qualified native block comparisons and port-only Go two-day continuation.
+Earlier admissions remain strict. Gateway planet economy now consumes Go port output
+for all 36 modeled phases. The neutral cache produces from its prior rates
+before the minimum rate applies. Recheck with
+`python3 scripts/test_export_gateway_planet_fixture.py` and
+`go test ./internal/qbmaint -run TestGatewayPlanet`. The exporter checks the
+existing 216 six-file comparisons and 1,962 child RNG witnesses. Only hashes,
+clocks, modeled states and comparison rows are added to the planet fixture.
+
+`ReplayGatewayHomeMobile` now carries all 36 gateway planet results through
+the last mobile write before Mercenary movement. The fixture stores hashes
+and calculated receipts alongside helper clocks. Tests derive the phase inputs
+from Go ports and planets. They compare all 684 routes, 324 home assaults,
+18 group 20 no-travel cases and the RNG handoff. All 12 guarded outputs
+continue through the existing victory API. Verify with
+`python3 scripts/test_export_gateway_mobile_fixture.py` and
+`go test ./internal/qbmaint -run TestGatewayMobile`. The full native file
+comparisons still qualify the Python chains.
+
+Item 4 is now complete for the retained gateway matrix.
+`ReplayUnguardedGatewayMercenary` consumes the other 24 Go mobile handoffs.
+The shared exporter checks all six scenarios in one pass. The four new
+scenarios account for 144 six-file comparisons and 1,302 RNG witnesses.
+Go tests compare complete modeled worlds, route prefixes, reseeds, rolls,
+losses, captures and holds. Run
+`python3 scripts/test_export_gateway_victory_fixture.py` and
+`go test ./internal/qbmaint -run TestGateway`. Item 5 follows from the
+computed final states. Lottery, reports and full four- and five-day Go
+chains remain open.

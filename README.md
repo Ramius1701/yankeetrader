@@ -3092,5 +3092,65 @@ receipt share the existing atomic publication path; source hashes bind declared
 provenance, not a new native endpoint attestation. README/plan, research usage and
 sysop cheat sheet now describe the profile. [Usage and validation](research/yt-maint/REPLAY_CLI.md#evolved-occupied-combat-three-day-profile-v4).
 No captures, native hashes, modern-save policy or release packages changed.
-Next is bounded Go survivor/gateway port economy for days 309/310, reusing
+The subsequently implemented bounded Go survivor/gateway port economy below reuses
 retained captures and Python rules before extending later stock/gateway chains.
+
+## Bounded Go day-309/310 survivor and gateway port economy
+
+The separate `ReplaySurvivorPorts` and `ReplayGatewayPorts` research APIs now
+reproduce all 60 retained later port phases, reusing the existing Python rules
+and captures. The gateway API also requires the neutral Gateway Cache and unique
+sector link. Complete 1000-port clocks, consecutive dates, full stocks and bounded
+rates are mandatory; the phase draws no RNG and refuses unsupported inputs
+without partial output. Earlier day306–308 admission remains unchanged.
+
+Portable Go tests cover complete block hashes/statistics, port-only two-day Go
+handoffs, preserved fields, raw clocks, owned output and atomic refusal. Exporter
+corruption/provenance controls retain the existing 360 six-file Python/native
+comparisons /2160 files and separate survivor/gateway RNG witness audits; this
+is not a complete five-day Go world chain or new native acquisition.
+[Scope and verification](research/yt-maint/GO_SURVIVOR_PORTS.md). Gameplay, live
+maintenance, research CLI v1–v4, save35 and release packages are unchanged.
+
+## Gateway planet economy on days 309 and 310
+
+The research API `ReplayGatewayPlanets` now processes the three home planets
+and the neutral Gateway Cache in sector 3000. The cache starts with zero rates
+on day 309. Production runs before the minimum rate of one takes effect, so the
+cache gains no fighters that day. On day 310 it adds three to the remaining
+stock, giving 3 or 40 in the retained cases. Each planet consumes three event
+draws. Unsupported layouts and selected event damage fail with no partial world.
+
+Tests feed the Go gateway port block into all 36 modeled planet phases and
+compare full world hashes, raw rates, clocks, ground and RNG progression.
+The [existing gateway replay](research/yt-maint/GATEWAY_HAZARD_REPLAY.md)
+separately checks the full Python chains against 216 six-file DOS comparisons
+and 1,962 RNG witnesses. Live maintenance, save format 35 and CLI profiles
+v1–v4 are unchanged.
+
+## Gateway homes and mobile groups on days 309 and 310
+
+`ReplayGatewayHomeMobile` takes the Go planet world, its final RNG state and
+the phase’s helper clocks. It relocates the Wanderer, reinforces Xannoron and
+counts each physical group sector once. The 37 fighters guarding sector 3000
+in two scenarios stay there for Mercenary movement. Mobile groups can lose
+their entire force at the Wanderer or Mercenary Base. Unsupported encounters
+return no world or partial results.
+
+Tests compare 36 modeled worlds, 684 routes and 324 fatal assaults with
+the existing Python replay. All 12 guarded phases also feed directly into
+`ReplayGatewayVictoryMercenary`.
+
+## Unguarded gateway Mercenary movement
+
+`ReplayUnguardedGatewayMercenary` continues the Go mobile world and RNG
+state for `empty`, `pickup`, `mine-pickup` and `fatal-before-pickup`.
+Survivors stop at sector 3000 even when the cache is empty. They take any
+stock after mine losses and hold the gateway the next day. In the fatal case
+all three mines consume their rolls, but only one mine is spent. Stock stays
+on the planet and no Mercenary group returns the next day.
+
+Tests check 24 modeled phases against the existing Python replay. Together
+with the 12 guarded phases, this covers all six retained scenarios through
+Mercenary movement. Lottery and reports still need integration. These research
+APIs leave playable maintenance, saves and CLI profiles unchanged.
