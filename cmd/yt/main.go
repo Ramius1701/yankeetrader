@@ -31,6 +31,7 @@ func run() error {
 	initWorld := flag.Bool("init", false, "create a new world; never overwrites")
 	seasonExport := flag.String("season-export", "", "export a private full-season archive to a new file")
 	adminReset := flag.Uint64("admin-reset", 0, "end this exact season without a winner; requires -season-export")
+	decay := flag.Bool("daily-cloak-decay", false, "new worlds only: deduct five cloak points per daily maintenance")
 	maint := flag.Bool("maint", false, "run daily economy maintenance once")
 	seed := flag.Int64("seed", 36, "universe seed")
 	sectors := flag.Int("sectors", 3000, "sector count at initialization")
@@ -97,6 +98,9 @@ func run() error {
 	}
 	visited := map[string]bool{}
 	flag.Visit(func(f *flag.Flag) { visited[f.Name] = true })
+	if visited["daily-cloak-decay"] && !*initWorld {
+		return errors.New("-daily-cloak-decay requires -init")
+	}
 	state, err := validateQBFlags(*initWorld, *generationProfile, *qbState, *qbDate, *sectors, visited)
 	if err != nil {
 		return err
@@ -131,6 +135,7 @@ func run() error {
 		if e != nil {
 			return e
 		}
+		w.DailyCloakDecay = *decay
 		if genesisConfigured {
 			w.GenesisPorts = genesisPorts
 			if e = w.Validate(); e != nil {
@@ -175,6 +180,13 @@ func run() error {
 		ansi = info.Emulation == 1 && !*ascii
 		alias = info.Alias
 		minutes = info.TimeLeft
+		if info.INI == nil {
+			restore, err := doorSocket()
+			if err != nil {
+				return err
+			}
+			defer restore()
+		}
 		if info.INI != nil {
 			identity, realName, minutes, e = doorDropIdentity(info, *system)
 			if e != nil {
@@ -289,6 +301,9 @@ func printMaintenanceReceipt(dst io.Writer, receipt game.MaintenanceReceipt, err
 	var text strings.Builder
 	if receipt.Ran {
 		text.WriteString("Daily economy maintenance completed.\n")
+		if receipt.CloaksDecayed > 0 {
+			fmt.Fprintf(&text, "Daily cloak wear applied. Ships affected: %d, expired: %d.\n", receipt.CloaksDecayed, receipt.CloaksExpired)
+		}
 		if receipt.Wanderer.Status != "" {
 			fmt.Fprintf(&text, "Wanderer maintenance saved: %s", receipt.Wanderer.Status)
 			if receipt.Wanderer.Reason != "" {

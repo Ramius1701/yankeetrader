@@ -24,6 +24,9 @@ type EvolvedOccupiedTailStats struct {
 // unit victory and inactive lottery from modeled state and suffix helper clocks.
 // It does not publish metadata or reports; unsupported paths fail atomically.
 func ReplayEvolvedOccupiedTail(before []byte, in EvolvedTailInputs) ([]byte, EvolvedOccupiedTailStats, error) {
+	return replayOccupiedTail(before, in, false)
+}
+func replayOccupiedTail(before []byte, in EvolvedTailInputs, survivor bool) ([]byte, EvolvedOccupiedTailStats, error) {
 	fail := func(s string) ([]byte, EvolvedOccupiedTailStats, error) {
 		return nil, EvolvedOccupiedTailStats{}, fmt.Errorf("evolved occupied tail: %s", s)
 	}
@@ -32,8 +35,12 @@ func ReplayEvolvedOccupiedTail(before []byte, in EvolvedTailInputs) ([]byte, Evo
 	}
 	work := bytes.Clone(before)
 	day, ok := integer([4]byte(before[81:85]))
-	if !ok || (day != 306 && day != 307) {
-		return fail("child days 307/308")
+	first := 306
+	if survivor {
+		first = 308
+	}
+	if !ok || (day != first && day != first+1) {
+		return fail("unexpected child day")
 	}
 
 	raw := func(r, o int) [4]byte { a := (r-1)*RecordSize + o; return [4]byte(work[a : a+4]) }
@@ -116,7 +123,7 @@ func ReplayEvolvedOccupiedTail(before []byte, in EvolvedTailInputs) ([]byte, Evo
 	if xannor > 10000 || neutral > 37 {
 		return fail("bounded faction totals")
 	}
-	if mercenaryCount > 1 || stats.MercenaryForce != 0 && stats.MercenaryForce != 97525 {
+	if mercenaryCount > 1 || !survivor && stats.MercenaryForce != 0 && stats.MercenaryForce != 97525 {
 		return fail("only absent/97525 Mercenary force admitted")
 	}
 	rng := qbrng.New(in.State)
@@ -138,30 +145,6 @@ func ReplayEvolvedOccupiedTail(before []byte, in EvolvedTailInputs) ([]byte, Evo
 	}
 	for range stats.DesertionSectors {
 		draw()
-	}
-	path := func(origin, target int) ([]int, bool) {
-		var prev [3001]int
-		prev[origin] = -1
-		q := []int{origin}
-		for i := 0; i < len(q) && prev[target] == 0; i++ {
-			for _, n := range warps[q[i]] {
-				if n != 0 && prev[n] == 0 {
-					prev[n] = q[i]
-					q = append(q, n)
-				}
-			}
-		}
-		if prev[target] == 0 {
-			return nil, false
-		}
-		route := []int{target}
-		for route[len(route)-1] != origin {
-			route = append(route, prev[route[len(route)-1]])
-		}
-		for i, j := 0, len(route)-1; i < j; i, j = i+1, j-1 {
-			route[i], route[j] = route[j], route[i]
-		}
-		return route, true
 	}
 	for origin := 3000; origin > 0; origin-- {
 		force := get(51+origin, 81)
@@ -206,7 +189,7 @@ func ReplayEvolvedOccupiedTail(before []byte, in EvolvedTailInputs) ([]byte, Evo
 		if !accepted {
 			return fail("same-origin rejection guard")
 		}
-		route, ok := path(origin, target)
+		route, ok := mercenaryPath(&warps, origin, target)
 		if !ok || len(route) < 2 {
 			return fail("nonempty directed route required")
 		}
@@ -284,4 +267,29 @@ func ReplayEvolvedOccupiedTail(before []byte, in EvolvedTailInputs) ([]byte, Evo
 	}
 	stats.FinalState = rng.State()
 	return work, stats, nil
+}
+
+func mercenaryPath(warps *[3001][6]int, origin, target int) ([]int, bool) {
+	var prev [3001]int
+	prev[origin] = -1
+	q := []int{origin}
+	for i := 0; i < len(q) && prev[target] == 0; i++ {
+		for _, n := range warps[q[i]] {
+			if n != 0 && prev[n] == 0 {
+				prev[n] = q[i]
+				q = append(q, n)
+			}
+		}
+	}
+	if prev[target] == 0 {
+		return nil, false
+	}
+	route := []int{target}
+	for route[len(route)-1] != origin {
+		route = append(route, prev[route[len(route)-1]])
+	}
+	for i, j := 0, len(route)-1; i < j; i, j = i+1, j-1 {
+		route[i], route[j] = route[j], route[i]
+	}
+	return route, true
 }

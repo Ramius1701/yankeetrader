@@ -2,9 +2,9 @@
 
 Version **0.1.0**, with the original game by Alan Davenport, based on Yankee Trader Version 3.6. A reconstruction for local play and BBS doors, built with Go/GoDoors. The first playable milestone supports persistent players, sector navigation, cloak-aware adjacent-sector sensors, directed path finding and confirmed autopilot, cargo trading, Earth equipment purchases, automatic saves, and planet creation, production, transfers and banking, plus port buyouts, personal treasury collection, teams/shared planets, and daily port/planet production and turn maintenance. The original DOS distribution and research evidence are untouched. The app name, semantic version, original creator and version, and repository link come from [`internal/version`](internal/version/version.go); run `./bin/yt -version` to display the release identity.
 
-The full CI validation job has a bounded 90-minute budget: retained research
-verification and terminal smoke run sequentially. All tests, evidence checks and
-release-package checks remain required.
+CI runs DOS maintenance evidence and Go replay fixture checks in parallel
+with the Go tests, remaining evidence, terminal and packaging job. Each
+of these three jobs has a 120-minute limit. All checks remain required.
 
 ## Start here
 
@@ -586,7 +586,7 @@ The door also reads [DOORDROP.INI 1.0](https://github.com/SynchronetBBS/sbbs/blo
 - **Sound:** `PREF_SOUND=0` turns off the exit music.
 - **Transport:** configure the door for CP437 text (not "Support UTF-8") and `COMM_TYPE=stdio` on Linux/macOS, or `stdio` or `socket` on Windows. GoDoors rejects other connection types and character sets with an error instead of garbling the session. New players' default in-game alias is `USER_REALNAME` when the BBS sends it, otherwise `USER_ALIAS`.
 
-GoDoors handles standard I/O on macOS/Linux and inherited Door32 sockets on supported Windows hosts. Linux/macOS sessions accept unused Door32 communication handles such as `-1`, using the BBS-provided standard I/O streams. Rebuild older binaries with the GoDoors revision below to pick up this startup fix. The door honors the drop file's remaining session time (1–1,440 minutes). The DOS-style interface supports ANSI/CP437 and plain text; `-compact` retains the original printable-ASCII command interface. Neither requires terminal probing.
+GoDoors handles standard I/O on macOS/Linux and inherited Door32 sockets on supported Windows hosts. On Linux and macOS the game also accepts ViSiON/3 socket launches with `DOOR_SOCKET_FD=3` and a connected Unix stream endpoint. Leave this variable unset for stdio or PTY launches. Linux/macOS sessions accept unused Door32 communication handles such as `-1`, using the BBS-provided standard I/O streams. Rebuild older binaries with the GoDoors revision below to pick up this startup fix. The door honors the drop file's remaining session time (1–1,440 minutes). The DOS-style interface supports ANSI/CP437 and plain text; `-compact` retains the original printable-ASCII command interface. Neither requires terminal probing.
 
 Door sessions never depend on cursor save/restore (neither `ESC 7`/`ESC 8` nor `CSI s`/`CSI u`). Some terminals and BBS stdio bridges drop restore, which used to scramble the opening art and leave typing stranded after the prompt's live clock (reported from SyncTERM through a stdio-mode door). The opening art no longer contains save/restore. Remote callers' prompt clock is redrawn using only carriage return and relative cursor-forward moves, and it pauses once a typed command reaches the right margin. The local console also keeps its status-row clock. `scripts/smoke_prompt_clock.py` drives a Door32 stdio session against a terminal model that honors no save/restore at all.
 
@@ -841,7 +841,7 @@ Port purchases cost `floor(sum of production / 10) + 1` credits and no turns. Bu
 
 Maintenance runs automatically at login as well. Days use **UTC**. On a new date it updates port supply, taxes ordinary port treasuries by `floor(treasury/10)`, restores players to 500 turns, and invalidates outstanding docking sessions. Repeating the command on the same day, or moving the clock backward, does not repeat daily phases. A missed interval gets at most ten days of port production; missing days do not accumulate extra player turns. Taxes and Mercenary desertion, routes, hiring and base restoration run once when advancing the maintenance marker, not once for every missed day.
 
-Planet maintenance also produces stocks and weapons, grows rates and ground defenses, and pays bank interest. Inactive dead-player retirement runs before production; bounded Mercenary and Xannor actions and the one-shot super-planet lottery follow it. Other remaining daily phases are deferred. Cloak decay follows turn spending, rather than daily maintenance.
+Planet maintenance also produces stocks and weapons, grows rates and ground defenses, and pays bank interest. Inactive dead-player retirement runs before production; bounded Mercenary and Xannor actions and the one-shot super-planet lottery follow it. Other remaining daily phases are deferred. Cloak decay follows turn spending by default. New worlds can also enable daily wear with `-init -daily-cloak-decay`.
 
 ## Fidelity and deliberate changes
 
@@ -880,8 +880,7 @@ If a save error occurs, stop and inspect the filesystem before retrying a purcha
 
 ## Build and validate
 
-CI allows 60 minutes for the complete race, evidence, terminal and cross-build
-sequence. Wanderer-aware maintenance fixtures isolate unrelated production and
+Wanderer-aware maintenance fixtures isolate unrelated production and
 random encounters while retaining their resource, replay and durability checks.
 
 Requires Go 1.23+ and a local GoDoors checkout at commit [`d040641937f3d153eefa9d46f23049c4cf91994e`](https://github.com/robbiew/godoors/commit/d040641937f3d153eefa9d46f23049c4cf91994e) or a descendant. That revision adds DOORDROP.INI 1.0 support (required terminal keys, host-supplied size and the `PREF_SOUND` preference) and GoDoors' MIT licence, which release archives bundle under `licenses/`; it also fixes `OpenSession` rejecting unused Unix Door32 handles such as `-1`, and includes the timed-input API and preserves partial escape sequences across the 1 ms autopilot polls. `go.mod` currently replaces `github.com/robbiew/godoors` with `../godoors`, matching this workspace. For another checkout, point that replacement at the matching GoDoors source before building. CI and release builds pin this GoDoors revision. The Unix handle regression and GoDoors suite pass locally, along with Yankee Trader startup and door tests; live Scorpio BBS acceptance remains pending.
@@ -1305,7 +1304,7 @@ candidates in revenge mode and one ordinarily, with finite safe fallbacks and
 current living players. Shared pursuit, top-player overrides and final HQ return
 ordering are preserved. Discovery uses strict `RND>cloak`; actual ship encounters
 now permit equality at `cloak-.33` for every group. Revenge never removes the
-combat cloak check, and cloak remains turn-based.
+combat cloak check. Optional daily wear is separate from turn-based consumption.
 
 Save version 27 retains the ship-generation-bound pending target introduced in
 version 17, along with existing assets and histories. Queue creation and daily
@@ -1356,6 +1355,9 @@ A near-cutoff rate can increase and an outbreak can remain above the threshold.
 Planetary plague uses production-based random gates; ground-based civil war takes
 priority, reduces production/ground and additionally spends a random whole-credit
 amount from the post-interest bank. Plague never debits its bank.
+Playable maintenance and DOS replay share the event thresholds, priority,
+rate reductions and warehouse caps. Playable maintenance keeps its own
+random source, whole-unit ground and exact whole-credit debits.
 
 Events preserve titles, names, links and weapon stocks. Ground results are floored
 to whole units; zero production remains valid. Same-day/rollback safeguards and
@@ -1363,7 +1365,7 @@ atomic saves prevent repeated damage. Existing daily docking/landing sessions
 expire. Newspaper entries report the port count or planet name without exposing
 private forces, balances or expenditure. No legacy stale expense text is copied.
 
-Plague/civil-war news was introduced in version 19 and is retained in version 27
+Plague/civil-war news was introduced in version 19 and is retained in version 35
 with existing assets and history.
 Read-only migration does not rewrite old saves. If news IDs are exhausted or its
 clock is ahead, unreportable damage is deferred. See the
@@ -2864,8 +2866,7 @@ six-file comparisons /864 native files and 1104 child RNG witnesses; no captures
 or observation hashes changed. Tests cover raw stock/fractions, held-versus-
 departed gates, derived paths/reseeds, physical conservation, owned output,
 restricted writes and late atomic refusal. [Scope and validation](research/yt-maint/GO_FRIENDLY_STOCK.md).
-This phase ends before lottery/reports/final metadata; full four-day Go/CLI
-composition remains separate; departed-garrison behavior is implemented below.
+The v5 chain continues from this phase through lottery and publication.
 Existing research profiles, playable maintenance, save 35 and release packages are unchanged.
 
 ### Bounded Go departed-garrison movement and same-scan activation
@@ -2885,13 +2886,12 @@ RNG witnesses; no acquisition bytes or observation hashes changed. Tests cover
 complete worlds/receipts, separate physical totals and pickup actors, raw zeros,
 owned writes, unchanged historical guards and late failures after pickup.
 [Scope and validation](research/yt-maint/GO_DEPARTED_STOCK.md).
-The API ends before lottery/reports/final metadata; complete four-day Go/CLI
-composition, general encounters and production maintenance remain separate.
+The v5 chain uses these receipts for final publication. General encounters and
+production maintenance remain separate.
 
-The main CI validation job now has a 120-minute allowance after its 90-minute
-limit canceled an otherwise progressing retained-evidence run. The departure
-fixture checks passed before cancellation; all existing evidence, race/vet,
-terminal and release-package checks remain required and unchanged.
+The former combined validation job reached its two-hour limit during
+departed-stock verification. Separate runners now execute the maintenance
+evidence and replay fixture suites with the same pinned dependencies.
 
 ### Bounded Go neutral-owner transfer and mine-before-stock pickup
 
@@ -2910,8 +2910,7 @@ files and 855 child RNG witnesses; no captures or observation hashes changed.
 Tests verify whole worlds, helper/event order, incoming-only loss, neutral debit,
 actors/fractions/zeros, source-owned writes and late atomic failures. Historical
 held/departed profiles remain strict. [Scope and validation](research/yt-maint/GO_NEUTRAL_OWNER_STOCK.md).
-The API ends before lottery/reports/final metadata; full four-day Go composition,
-CLI admission and playable maintenance remain separate.
+The four-day v5 replay accounts for neutral transfers in the final scores.
 
 ### Bounded Go Mercenary fatal offense and surviving-stock continuation
 
@@ -2932,8 +2931,8 @@ RNG witnesses; no captures, observation hashes or frozen acquisition sources
 changed. Tests cover exact continuation, raw zeros, stock/governor preservation,
 ownership, late atomic failures and independently computed unqualified victory
 refusal. [Scope and validation](research/yt-maint/GO_DEFENDER_STOCK.md).
-This phase ends before lottery/reports/final metadata. Complete five-day Go/CLI
-composition, general large-force combat and playable maintenance remain separate.
+The five-day v5 replay covers the subsequent lottery and reports. General
+large-force combat and playable maintenance remain separate.
 
 ### Bounded Go victorious Mercenary gateway continuation
 
@@ -2952,9 +2951,8 @@ full gateway audit still checks 1296 files /1962 witnesses. No observations,
 hashes or frozen acquisition sources changed. Tests cover complete routes,
 casualty/faction conservation, source zeros, ownership and late atomic refusal.
 [Scope and validation](research/yt-maint/GO_GATEWAY_VICTORY.md).
-This API ends before lottery/reports/final metadata. Positive stock conversion,
-other gateway outcomes, general batch combat and full five-day Go/CLI composition
-remain separate; no playable policy or save/release format changed.
+The v5 replay includes the subsequent lottery and reports. General batch
+combat remains outside this profile.
 
 ### Bounded Go clear-gateway positive stock conversion
 
@@ -2972,26 +2970,15 @@ independent qualification checks 216 six-file comparisons /1296 native files and
 source zeros, conservation, ownership, atomic refusals and target-read/RNG-witness
 separation. No observations, hashes or frozen acquisition sources changed.
 [Scope and validation](research/yt-maint/GO_CLEAR_GATEWAY_STOCK.md).
-This phase ends before lottery/reports/final metadata. Full four-day Go composition,
-CLI selection, arbitrary stocks and playable maintenance remain separate; older
-joint garrison/stock and victory admission is unchanged.
+The phase ends before lottery and publication. The complete v5 chains below
+include both steps.
 
 ### Maintenance-chain composition audit
 
-The [composition audit](research/yt-maint/MAINTENANCE_COMPOSITION_AUDIT.md) checks
-merged main through #186 against the plan, source guards, Python chains and open
-PRs (none at the 2026-11-18 check). Initial/late-clock six-file replay, the
-three-day convergence chain and occupied day-306 composition/CLI already exist.
-Recent stock/gateway Go phases remain phase-only; their native-qualified Python
-chains do not establish complete four/five-day Go output.
-
-The first missing dependency identified was evolved occupied-combat planet economy
-on days 307/308, now implemented below. Corresponding mobile/tail/report continuation
-and its three-day parent remain. Later stock chains also need day-309/310 ports, gateway economy
-and routing, unimplemented gateway outcomes, once-only lottery, family-specific
-news/scores, internally chained Go files and then explicit CLI admission. Reuse
-existing captures, arithmetic and completed combat phases. Historical admissions,
-playable maintenance, save 35 and release formats are unchanged.
+The [composition audit](research/yt-maint/MAINTENANCE_COMPOSITION_AUDIT.md)
+tracks the original gaps and the Go implementations that closed them.
+The stock and gateway scenarios now reuse the three-day occupied parent and
+continue through day 309 or 310 with separate admission for each family.
 
 ### Bounded Go evolved occupied-combat planet economy
 
@@ -3009,9 +2996,6 @@ ownership, fractional/interest boundaries and late atomic event rejection;
 exporter controls enforce synthesis-before-targets and reject corruption/RNG
 oracle input. No captures, observation hashes or frozen sources changed.
 [Scope and validation](research/yt-maint/GO_EVOLVED_OCCUPIED_PLANETS.md).
-Matching evolved occupied-combat home/mobile continuation is now implemented
-below; tail, reports and the three-day parent remain. Full stock/gateway composition, CLI selection,
-playable maintenance, save 35 and release formats are unchanged.
 
 ### Bounded Go evolved occupied-combat home/mobile continuation
 
@@ -3031,7 +3015,7 @@ owned storage and early/late refusals. Five exporter controls protect provenance
 target-read ordering and RNG independence; no captures or native hashes changed.
 [Scope and validation](research/yt-maint/GO_EVOLVED_OCCUPIED_MOBILE.md).
 Evolved occupied-combat tail/reports are now implemented below. The three-day
-parent still precedes stock/gateway full chains or new CLI admission. Playable maintenance and save 35
+parent supplies the stock and gateway chains. Playable maintenance and save 35
 remain unchanged.
 
 ### Bounded Go evolved occupied-combat tail and reports
@@ -3050,8 +3034,7 @@ through tail and metadata into all five byte-exact reports, and cover owned
 storage and early/late atomic refusals. Five exporter controls revalidate existing
 864-file /1242-child-witness qualification without changing native evidence.
 [Scope and validation](research/yt-maint/GO_EVOLVED_OCCUPIED_TAIL_REPORTS.md).
-The complete three-day Go parent is now implemented below; explicit recipe/CLI
-admission remains separate. Phase fixtures alone do not establish a full Go chain;
+The complete three-day Go parent and CLI are described below. Phase fixtures alone do not establish a full Go chain;
 playable maintenance, save 35 and release formats are unchanged.
 
 ### Complete bounded Go evolved occupied-combat three-day chain
@@ -3071,9 +3054,7 @@ calendars, creation guards and last-day failures. Five exporter controls retain
 source/clock provenance and synthesis-before-target/RNG-independence boundaries.
 No native captures, observation hashes or old profile admission changed.
 [Scope and validation](research/yt-maint/GO_EVOLVED_OCCUPIED_CHAIN.md).
-The separate research recipe/CLI profile is now implemented below;
-stock/gateway full chains, playable policy, save 35 and release formats remain
-separate.
+The v4 and v5 profiles below reuse this chain.
 
 ### Research recipe/CLI v4: evolved occupied-combat chain
 
@@ -3114,7 +3095,8 @@ maintenance, research CLI v1–v4, save35 and release packages are unchanged.
 
 ## Gateway planet economy on days 309 and 310
 
-The research API `ReplayGatewayPlanets` now processes the three home planets
+Days 311 and 312 are confined to the active-world replay. The public
+research API `ReplayGatewayPlanets` accepts only days 309 and 310 and processes the three home planets
 and the neutral Gateway Cache in sector 3000. The cache starts with zero rates
 on day 309. Production runs before the minimum rate of one takes effect, so the
 cache gains no fighters that day. On day 310 it adds three to the remaining
@@ -3152,5 +3134,255 @@ on the planet and no Mercenary group returns the next day.
 
 Tests check 24 modeled phases against the existing Python replay. Together
 with the 12 guarded phases, this covers all six retained scenarios through
-Mercenary movement. Lottery and reports still need integration. These research
-APIs leave playable maintenance, saves and CLI profiles unchanged.
+Mercenary movement.
+
+## Four- and five-day stock and gateway replay
+
+`qbmaint.ReplayGatewayChain` and the [research CLI v5](research/yt-maint/REPLAY_CLI.md#stock-and-gateway-chains-v5)
+now run all 44 retained stock and gateway scenarios from three original files.
+The replay applies the declared scenario edits to a copy of day 308, carries
+forward the calculated world, runs the lottery once after Mercenary movement
+and writes six DOS files per day. News preserves the original wording, line
+endings and pre-pickup counts. Scores use surviving physical forces.
+
+The 132 compiled CLI runs cover 558 daily results and 3,348 files, including
+repeated parent days. The checks compare file hashes, RNG states and draws
+with the existing Python rules. The separate native checks reuse the original
+captures. No new save format, playable maintenance mode or release is involved.
+Use `yt -maint` for live maintenance.
+
+## Survivor replay and active players
+
+The [five-day survivor CLI](research/yt-maint/REPLAY_CLI.md#five-day-survivors-v6)
+covers the Mercenary, planet, neutral and mine profiles across 12 schedules.
+The [player replay](research/yt-maintenance-lottery/IMPLEMENTATION.md) matches
+2,050 player records and the name and radio files for 24 cleanup runs.
+Both engines use the same inventory and deployed-fighter score weights.
+Live scores still use actual port titles and the modern balance limit.
+The [v7 hiring replay](research/yt-maint/REPLAY_CLI.md#five-day-tax-and-hiring-replay-v7)
+adds six five-day schedules with port tax, hiring, movement, combat and reports.
+All 180 file hashes and 30 daily RNG receipts match the reference replay.
+
+The [active-world Go controls](research/yt-maintenance-lottery/IMPLEMENTATION.md#conditional-active-world-composition-in-go)
+cover 32 ship encounters and 12 lottery scenarios, including team and port
+cleanup, transferred defenses, six awards, private mail, news and rankings.
+The partial controls use inferred clocks. Separate DOS runs now confirm
+the RNG states at strong-ship arrival and the midnight lottery gate.
+The [active replay](research/yt-maint/ACTIVE_CHAIN.md#whole-world-lifecycle-controls)
+now covers 93 starting worlds and 208 distinct maintenance runs across the measured days and schedules.
+Complete archives cover 135 runs and 8,131 helper calls. The other 73 runs
+match DOS SHA-256 digests for all six files. The October award to player 12
+feeds the next day's production, score and newspaper. November controls
+cover surviving attacks, two deaths in one sector, simultaneous title and
+deployment transfers, revenge with and without combat, a second lottery
+award and its next-day growth after combat, and a dead player's deletion at 14 days of inactivity.
+The [mixed encounter controls](research/yt-maint/ACTIVE_CHAIN.md#mixed-encounters-and-pursuit)
+cover player defenses screening the Mercenary Base, renewed searches
+after the victim dies, ordered news and two desertion outcomes. In two
+controls the search finds a second player who either survives 13 attacks
+or dies before nine attacks on the Base. Four
+cases continue into the next day, including mine losses after planet combat.
+
+The [human planet and reinforcement controls](research/yt-maint/ACTIVE_CHAIN.md#human-planets-and-reinforcement)
+cover ground depletion, loss of title, damage to all three production rates,
+warehouse limits and destruction. DOS leaves a surviving planet neutral.
+The two-day reinforcement case carries combat and Mercenary mail through
+the following lottery award. Paired production runs cover one elapsed day
+and an update at the same recorded time, including the raw DOS zeros.
+Run `go test ./internal/qbmaint -run 'Active|CombatChain|Lottery|ShipRoute'`.
+The [aftermath controls](research/yt-maint/ACTIVE_CHAIN.md#mercenary-attacks-and-planet-aftermath)
+add Mercenary attacks against human defenses, next-day production on neutral
+planets and checks that destroyed planets stay inactive. A one-second delay
+on day 310 triggers a verified Mercenary Base plague in one control.
+The replay admits 27 measured combinations of warehouse stocks on one
+starting world. The [civil-war controls](research/yt-maint/ACTIVE_CHAIN.md#civil-war-and-variable-clocks)
+add two starting populations and six schedules each. They cover civil war
+overriding plague, fractional survivors under repeated assault, and clock
+changes during port production, routing and scoreboard publication.
+
+[Planet scan timing and midnight](research/yt-maint/ACTIVE_CHAIN.md#planet-scan-timing-and-midnight)
+adds five measured DOSBox rates at second 3 on day 310. Four distinct
+schedules reproduce all six files for both populations on days 310 and 311.
+`ReplayCivilChain` feeds its own day-310 files into the second day at
+00:00:02 and 2,000,000 cycles. The economy clock
+now carries from the last port through occupied planets in file order.
+`qbmaint.ReplayMidnightMaintenance(before, cycles)` reproduces all six files
+from the original five-million-ground Base input at 23:59:59 on November 6.
+At 100,000 cycles DOS prints 24:00:00 on the original date. At 80,000 and
+50,000 cycles the scoreboard and final marker advance to November 7 while
+planet updates retain November 6. The clocks are measured inputs.
+Playable maintenance and save version 35 are unchanged.
+Run `go test -count=1 ./internal/qbmaint -run 'ActiveMidnight|ActiveTiming|ActiveCivil'`.
+
+[Production rollover](research/yt-maint/ACTIVE_CHAIN.md#production-rollover)
+adds 14,000, 14,750 and 16,100 cycles to the same research API. The first
+two cross midnight among the ports. The last crosses between occupied
+planets. A port can store day 310 with a day-311 timer because DOS samples
+the date first. All six files are checked for each run.
+Run `go test -count=1 ./internal/qbmaint -run ProductionRollover`.
+
+[Timing prediction](research/yt-maint/ACTIVE_CHAIN.md#timing-prediction)
+is a separate research path. `PredictStartupTimer(second)` predicts the
+negated startup SINGLE for seconds 1–59 at 2,000,000 cycles. At 00:00:03,
+`PredictCivilMaintenance(before, cycles)` estimates a full day only between
+matching observations in three narrow cycle ranges. Five held-out rates
+matched all six DOS files for both populations. Unsampled rates inside
+those ranges remain estimates. Exact replay admission is unchanged.
+[Daytime and scan estimates](research/yt-maint/ACTIVE_CHAIN.md#daytime-and-scan-estimates)
+extend this research. `PredictLaunchClock` matched 30 more DOS launches
+through 23:59:59 at two million cycles. `EstimatePortTransitions` placed
+midnight within two ports at six held-out rates. Other transitions missed
+by up to four ports and one predicted tick never occurred. Both estimates
+stay outside playable maintenance and leave saves unchanged.
+
+[Per-port cost estimates](research/yt-maint/ACTIVE_CHAIN.md#per-port-cost-estimates)
+add `EstimatePortClocks(cycles)` for the November 6 23:59:59 Base scan at
+10,000–15,000 cycles. Across 12 new DOS controls the mean timer error
+fell from 0.83 to 0.35 ports. The date boundary matched four times.
+The model missed two splits and predicted five extra splits. Exact
+replay, gameplay and save formats remain unchanged.
+Run `go test -count=1 ./internal/qbmaint -run Predict`.
+
+[November cycle reconstruction](research/yt-maint/ACTIVE_CHAIN.md#november-cycle-reconstruction)
+uses measured startup and per-port positions to reproduce seven DOS
+port blocks. At 14,750 cycles the mount path length shifted midnight
+by one port. LLDB and Frida agree on all 14,028 clock reads. The
+observer now reports its failure phase and cleans up early load errors.
+The research API still needs a measured trace for each launch.
+Run `go test -count=1 ./internal/qbmaint -run NovemberScan`.
+
+[Loader alignment and string allocation](research/yt-maint/ACTIVE_CHAIN.md#loader-alignment-and-string-allocation)
+explain the startup shift and the four slow port steps. At 14,750 cycles/ms,
+`EstimateNovemberStartup` predicts the first application TIMER for all 25
+tested ASCII mount lengths from 36 to 60 bytes. The second loader read
+moves one millisecond later at 44 bytes. The port estimator now derives
+the four long intervals from the BASIC string allocator. Ordinary costs
+remain approximate. This research leaves gameplay and saves unchanged.
+Run `go test -count=1 ./internal/qbmaint -run 'NovemberLaunchIO|PredictPortCost'`.
+
+[Ordinary port costs and startup across rates](research/yt-maint/ACTIVE_CHAIN.md#ordinary-port-costs-and-startup-across-rates)
+introduces `EstimateNovemberBase` for the fixed 60-byte mount and Base port block
+at 10,000–15,000 cycles/ms. On 20 held-out rates the estimator missed
+71 of 20,000 TIMER ticks and four dates, down from 160 and ten. Six
+additional runs exposed a one-millisecond startup miss at 11,010 cycles/ms.
+Measured positions reproduce all 47 DOS port blocks. Estimates remain
+research-only and leave playable maintenance and save compatibility unchanged.
+Run `go test -count=1 ./internal/qbmaint -run NovemberOrdinary`.
+
+[Loader edge, timer interrupts and changed stocks](research/yt-maint/ACTIVE_CHAIN.md#loader-edge-timer-interrupts-and-changed-stocks)
+documents the fix for the 11,010 startup miss. The first application TIMER
+now matches DOS at every integer rate from 10,990 through 11,025 for this
+launch. Go separates 1,041 measured timer interrupts from port work.
+With measured clocks, all 39 new post-tax port blocks match DOS. On two
+reordered full-stock layouts at three rates, prediction missed 27 of 6,000
+TIMER ticks and two dates. Playable maintenance and saves are unchanged.
+Run `go test -count=1 ./internal/qbmaint -run 'NovemberLoaderEdge|NovemberIRQ'`.
+
+[Partial port inventory and scan drift](research/yt-maint/ACTIVE_CHAIN.md#partial-port-inventory-and-scan-drift)
+covers empty, half-full, eight-day and mixed inventories. With measured
+clocks, Go reproduced all 28 new DOS port blocks. On 8,000 independent
+full-stock records the combined estimator reduced TIMER mismatches from
+35 to 28. On 8,000 partial records, averaging eliminated two date errors
+but increased TIMER mismatches from 13 to 18. Estimates remain research-only.
+Playable maintenance and saves are unchanged.
+Run `go test -count=1 ./internal/qbmaint -run 'Partial|FullDrift|November'`.
+
+[Promotion edges and repeated transfer clipping](research/yt-maint/ACTIVE_CHAIN.md#promotion-edges-and-repeated-transfer-clipping)
+covers nine scans near the opening promotion threshold across three
+speeds (three layouts per speed) and five empty scans. All 14 post-tax
+blocks match DOS with measured clocks. The pinned host charges 548 cycles
+per 137-byte write and 548–562 per read across 5,994 observed transfers.
+[Port transfer resumption](research/yt-maint/ACTIVE_CHAIN.md#port-transfer-resumption)
+extends this to 12 scans. From measured handler entries, Go predicts the
+dispatch millisecond and combined budget for all 23,976 transfers. All
+12 port blocks match with measured clocks, including quarter stock.
+On ten changed launches the prior full-scan fit misses 96 TIMER ticks
+and four dates in 10,000 records. Playable maintenance, saves and public
+forecast inputs are unchanged. Both capture and packing reject incomplete
+queue traces. Run `python3 scripts/test_recover_port_resume.py` to check this.
+
+[Scheduled events and mount length](research/yt-maint/ACTIVE_CHAIN.md#scheduled-events-and-mount-length)
+covers 7,992 DOSBox queue dispatches. Go matches both cycle counters with
+the first future event time supplied. The original mount estimator
+missed one of 30 startup positions by a millisecond.
+
+[Cursor writes and callback deadlines](research/yt-maint/ACTIVE_CHAIN.md#cursor-writes-and-callback-deadlines)
+accounts for the four-cycle difference with VGA writes. Given a reference
+launch including DOS call 8, the revised estimator matches all 30 changed
+launches and the earlier 25-length series. Go reconstructs all 11,988 next
+deadlines from measured entry state, including 9,974 changed queue heads.
+The following study carries that state between transfers.
+The estimator validates the reference interval even for equal lengths.
+Go verifies the same decompressed JSON as the Python packer. Use `--case`
+for collection only and `--pack` for a complete set.
+Run `go test ./internal/qbmaint -run 'NovemberCallback|NovemberCursor|NovemberMount'`.
+
+[November startup and scan propagation](research/yt-maint/ACTIVE_CHAIN.md#november-startup-and-scan-propagation)
+predicts the first application TIMER from cycle rate and ASCII mount length
+alone on 117 tested combinations. Given transfer positions, the Go model
+matches both cycle counters and the PIC tick on 23,976 DOS dispatches.
+One initial snapshot per scan gives bit-exact follow-up queues and scanlines
+on eight runs. Without snapshots, 28 draw timestamps differ slightly.
+Predicting transfer positions and qualifying arbitrary launches remain open.
+Research only. Gameplay and save formats are unchanged.
+Run `go test ./internal/qbmaint -run 'NovemberBoot|NovemberPropagation'`.
+
+[Day 311 and paired outbreaks](research/yt-maint/ACTIVE_CHAIN.md#day-311-and-paired-outbreaks)
+extend the original 12 civil-war runs through the next day using Go-generated files.
+Nine additional controls vary a second crowded planet. Eight produce two
+civil wars in one scan. The playable regression checks that an empty bank
+still consumes its draw and news remains ordered without revealing balances.
+Run `go test ./internal/overcrowding ./internal/game ./internal/qbmaint -run 'Civil|PairedOutbreaks|Thresholds|DamageOrder'`.
+
+[Mixed outbreaks, pursuit and occupation](research/yt-maint/ACTIVE_CHAIN.md#mixed-outbreaks-pursuit-and-occupation)
+cover both orders of plague and civil war, three paired outbreaks through
+day 311 and five high-score pursuit controls. Mercenaries can take stock
+and occupy a sector while the planet stays neutral. DOS can print the
+same expense twice after a civil war and plague while charging it once.
+These observations apply to the research replay only.
+
+[Day 312 and pursuit limits](research/yt-maint/ACTIVE_CHAIN.md#day-312-and-pursuit-limits)
+continue all five outbreak chains from the generated files. Both occupied
+planets remain neutral. The Wanderer moves and its former garrison leaves
+sector 554. The other garrison stays in 2559. Twelve leader controls cover
+the 2,500,000 score boundary, adjacent cloak values, partial mine losses
+and fleets starting with 18, 19 or 20 occupied slots. These are measured
+research cases with fixed clocks and inputs.
+Run `go test -count=1 ./internal/qbmaint -run 'ActiveFollow|ActivePursuitLimits'`.
+
+[Leader selection and launch clocks](research/yt-maint/ACTIVE_CHAIN.md#leader-selection-and-launch-clocks)
+cover ties, alternate player records, a shared sector and three detection
+draws. DOS selects the first tied record before checking its cloak. A hidden
+leader sends group 20 to fallback even when the other tied ship is visible.
+Playable maintenance already selected the lowest player ID on ties. It now
+shares the score and cloak check with the replay while keeping its own
+precision, movement and random stream. Run
+`go test -count=1 ./internal/qbmaint ./internal/game -run 'ActiveLeaders|XannorLeaderControls'`.
+
+[Position selection and earlier deaths](research/yt-maint/ACTIVE_CHAIN.md#position-selection-and-earlier-deaths)
+add a fourth launch clock on the tied world. An isolated DOS probe switched
+the cache lookup to the neighboring player's sector to distinguish the two
+position sources. Clean runs confirm that group 20 kept its destination
+after group 10 lost to R and group 11 killed R. Group 20 never fought.
+Playable routing
+continues to use one locked position. Run
+`go test -count=1 ./internal/qbmaint -run ActivePositions`.
+
+The 103-byte port difference is reproducible by shifting the first timer
+tick. Matching the historical world at 195,700 cycles changes one route
+in the news. DOS timing, raw file replay and detailed financial reports
+remain research-only. Save
+format 35, existing saves and the `yt -maint` interface are unchanged.
+
+For a new playable world, add `-daily-cloak-decay` to `-init` for five
+extra points of daily cloak wear. Existing worlds retain turn-only wear.
+Login and `-maint` use the same daily lock and watermark. An expired cloak
+generates private mail when space and IDs are available. The flag survives
+both forms of season reset. This optional version-35 field is absent by
+default. Older strict readers reject saves that enable it.
+
+[Host verification](docs/MAINTENANCE_ACCEPTANCE.md) covers loopback Door32,
+concurrent maintenance, process exit and the ViSiON/3 launcher with a
+scripted caller. The macOS launcher passed stdio, reconnect, PTY and
+Unix socket mode. Windows x64 cross-builds passed. Full arbitrary
+DOS maintenance, native Windows runtime and live BBS sign-off remain open.

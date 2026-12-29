@@ -4,10 +4,10 @@ Build a modern Go BBS door using godoors, grounded in the supplied original 3.6 
 
 <a id="current-work"></a>
 
-## Current implementation and next work — checked 2026-12-15
+## Current implementation and next work — checked 2026-12-16
 
 This section is the current planning baseline, checked against merged `main`
-through `9d9c72a4` after #194, plus unguarded gateway Mercenary replay, including the later composition/stock phases audited below
+through `64a45e8d` after #195, plus local v5 through v7 chain work, including the later composition/stock phases audited below
 (earlier recovery includes bounded maintenance replay PRs #151–155 and #158–163 and merged numeric PRs #117–138 and #140–150 and merged maintenance PRs #88, #90–94 and #97–116, cursor fix #95 and smoke evidence #96), including PRs [#73](https://github.com/robbiew/yankeetrader/pull/73)
 (port rules/pricing), [#74](https://github.com/robbiew/yankeetrader/pull/74)
 (warp rules), [#75](https://github.com/robbiew/yankeetrader/pull/75)
@@ -389,9 +389,8 @@ qualified raw SINGLE INT and retained Python replay with independent 1296-file /
 The [full maintenance-chain composition audit](yt-maint/MAINTENANCE_COMPOSITION_AUDIT.md)
 checks merged main through #186 and the live open-PR collection (empty on
 2026-11-18). Initial, late-clock, convergence-three-day and occupied-day306 Go/CLI
-composition already exists; do not repeat it. New Mercenary phases still lack
-the distinct evolved occupied-combat parent, day-309/310 economy/home routing,
-post-phase lottery, family-specific reports and transactional child composition.
+composition already exists; do not repeat it. The stock and gateway work below now covers the occupied parent,
+child economy and routing, lottery, reports and atomic six-file publication.
 
 [Bounded Go evolved occupied-combat planet economy](yt-maint/GO_EVOLVED_OCCUPIED_PLANETS.md)
 now implements that first dependency for days 307/308: 24 modeled phases, 78
@@ -449,15 +448,204 @@ mobile results. Tests cover zero and positive pickups, mine losses before
 pickup, fatal rolls, next-day holds and no surviving deployment. The two
 guarded scenarios retain separate admission.
 
-**Next is the post-Mercenary lottery and report replay.** Carry each
-calculated Mercenary state forward once, including days without movement.
-Then compose four/five-day stock/gateway chains and their CLI.
-Do not repeat completed three-day chains, CLI profiles, ports or numeric recovery.
-Encounter/interception actions, complete maintenance and production integration
-remain separate. Do not repeat completed
-SINGLE/DOUBLE arithmetic or integer conversions. General error/unwind behavior,
-production replay integration, DOS save interoperability and native Windows/live
-BBS acceptance remain separate.
+**Complete locally for review.** [Research CLI v5](yt-maint/REPLAY_CLI.md#stock-and-gateway-chains-v5)
+composes the occupied prefix with all 44 stock and gateway scenarios.
+The 132 schedules cover 102 four-day and 30 five-day chains. Each child
+runs post-Mercenary lottery, inactive ranks, news rotation and physical
+scoring before the next handoff. The six scenario families share no captured
+child input. Existing recipe versions retain their admission rules.
+
+**Qualified locally.** [Five-day survivor CLI v6](yt-maint/REPLAY_CLI.md#five-day-survivors-v6)
+covers all four profiles. The [active-player controls](yt-maintenance-lottery/IMPLEMENTATION.md)
+cover all 41 player blocks plus 24 cleanup directories and radio files.
+The playable engine shares the optional cloak rule and preserves the setting
+through both season transitions. [Host acceptance](../docs/MAINTENANCE_ACCEPTANCE.md)
+includes a local loopback check, restart tests and a Windows workflow for review.
+
+**Local composition.** [Hiring v7](yt-maint/REPLAY_CLI.md#five-day-tax-and-hiring-replay-v7)
+covers the two funded profiles on all six five-day schedules. Reuse the
+[active-world controls](yt-maintenance-lottery/IMPLEMENTATION.md#conditional-active-world-composition-in-go)
+for 32 ship routes and 12 lottery scenarios. These compare player blocks,
+selected ownership and award writes, mail, news and rankings using inferred
+timing. The original [two-day qualification](yt-maint/ACTIVE_CHAIN.md)
+covers five funded profiles, 60 file comparisons and 477 helper calls.
+Captain death, port release, personal deployment transfer, two-team ranking
+and next-day movement are covered. A separate control matches awarded
+planet growth. Moving the port timer boundary explains all 103 changed
+bytes, with different news at the setting that restores the old world.
+ViSiON/3 stdio, reconnect, PTY and Unix socket runs passed with a scripted
+caller on macOS.
+
+**Completed local qualification.** The [lifecycle matrix](yt-maint/ACTIVE_CHAIN.md#whole-world-lifecycle-controls)
+adds eight inputs, 13 days, 78 full-file comparisons and 678 helper calls.
+It includes the October award and growth chain, surviving combat and
+regeneration, multiple assets and victims, revenge, an award in a funded
+combat world, and death followed by retirement. The funded post-award day
+covers growth and 18 new allocations. Reuse these controls.
+
+**Mixed encounters qualified locally.** The [mixed controls](yt-maint/ACTIVE_CHAIN.md#mixed-encounters-and-pursuit)
+add 12 initial worlds, 16 days and 1,284 helper comparisons. The replay
+follows the victim's death into repeated searches, resolves human defenses
+before the planet in the same sector, preserves encounter order in news
+and distinguishes desertion from transfers on death. Four next-day
+continuations cover additional defenses, mines and replenishment.
+Two more day-309 controls within the 12 worlds confirm that pursuit finds
+R at 2559 after Q dies. They cover both survival and a second death.
+
+**Human planet assaults and Mercenary reinforcement qualified locally.**
+[Six additional worlds](yt-maint/ACTIVE_CHAIN.md#human-planets-and-reinforcement)
+cover seven days, 42 complete file comparisons and 1,222 helper calls.
+One ground unit falls before production combat. A surviving planet loses its
+owner, and a destroyed planet loses its active name and sector link.
+Controls include low and high stocks and zero elapsed time. Incoming
+Mercenaries join a human deployment. Its new score changes next-day
+targeting and HQ allocation. Three private messages survive a fourth
+message from the lottery.
+
+**Mercenary attacks, aftermath and clock controls qualified locally.**
+[Full results and reproduction](yt-maint/ACTIVE_CHAIN.md#mercenary-attacks-and-planet-aftermath)
+cover both human defense outcomes, all five planet continuations, two
+later-clock runs including Base plague, and a 27-combination stock matrix.
+
+**Civil war and variable clocks qualified locally.**
+[Day 310 controls](yt-maint/ACTIVE_CHAIN.md#civil-war-and-variable-clocks)
+add 12 six-file runs. Two Base populations reuse the day-309 survivor world.
+Playable maintenance shares event selection and commodity damage with
+the replay. The existing balance policy, news privacy and save schema remain.
+
+**Next-day survivors and paired civil wars qualified locally.**
+[Day 311 and paired outbreaks](yt-maint/ACTIVE_CHAIN.md#day-311-and-paired-outbreaks)
+add 12 continuations and nine paired-planet runs. The same-day controls check ordered
+damage and reporting on two planets, including an empty bank. Day 311
+covers production and defense of a previously neutralized planet and
+both new lottery titles. These cases remain outside the playable scheduler.
+
+**Mixed outbreaks and leader pursuit qualified locally.**
+[Follow-up controls](yt-maint/ACTIVE_CHAIN.md#mixed-outbreaks-pursuit-and-occupation)
+add 12 six-file runs across both outbreak orders, day 311 after three
+paired wars, and protected and exposed leaders. Both observed occupations leave the
+planet neutral even when the report announces capture.
+
+**Day 312 and pursuit limits qualified locally.**
+[Five continuations and twelve pursuit controls](yt-maint/ACTIVE_CHAIN.md#day-312-and-pursuit-limits)
+cover relocation, continued occupation without title, another civil war
+on the Wanderer, a one-point score boundary, adjacent cloak values, group
+allocation and partial mine losses.
+
+**Tied leaders and additional pursuit clocks qualified locally.**
+[Leader controls](yt-maint/ACTIVE_CHAIN.md#leader-selection-and-launch-clocks)
+add 16 full replays. Three launch seconds separate the stored score
+threshold and visibility from ordinary combat. Playable and research
+maintenance share the score and cloak comparison.
+
+**Position selection and earlier deaths qualified locally.**
+[Position controls](yt-maint/ACTIVE_CHAIN.md#position-selection-and-earlier-deaths)
+separate the position sources in a redirected lookup and confirm the retained
+target after group 11 killed R. Group 20 did not fight.
+
+**Planet scan timing and day-311 continuation qualified.** [Timing controls](yt-maint/ACTIVE_CHAIN.md#planet-scan-timing-and-midnight)
+cover all three gaps between four occupied planets, including two schedules
+with the same planet clocks and different movement. Following all five
+rates through the next maintenance confirms four versus six Mercenary
+moves at the same launch clock. The suite covers 93
+starting worlds and 208 distinct runs, including 135 with full helper logs
+and 73 with independent output hashes.
+
+**Midnight rollover replay qualified.** The three November 6 controls
+now match six files each and 173 native helper calls. They separate the
+production day, final marker and scoreboard. Marker dates come from
+the measured profiles.
+
+**[Production rollover](yt-maint/ACTIVE_CHAIN.md#production-rollover) qualified.**
+Three more schedules add 175 helper comparisons and cover a date change
+during port production, a split date and timer at one port, and midnight
+between two occupied planets. Independent stops at 5785 confirm the final
+calendar return for all six late controls.
+
+**Bounded [timing prediction](yt-maint/ACTIVE_CHAIN.md#timing-prediction).**
+The first-minute clock model matches 59 startup samples and all 59 port
+and planet timestamp sequences. Three intervals with matching endpoints
+predict ten two-population runs at five held-out rates. They repeat known
+schedules and do not add to the distinct replay count.
+
+[Daytime and scan estimates](yt-maint/ACTIVE_CHAIN.md#daytime-and-scan-estimates)
+match startup and production timestamps at 30 additional launch times.
+Six slow scans place midnight within two ports. Across 141 observed timer
+changes the largest miss was four ports, with one extra predicted tick
+at 10,500 cycles.
+[Per-port cost estimates](yt-maint/ACTIVE_CHAIN.md#per-port-cost-estimates)
+reuse three earlier cycle traces and ten November 6 scans. Across 12
+held-out runs the model reduces total absolute error from 243 to 103
+ports over 294 timer transitions. The midnight timer is within one port,
+but only four date boundaries are exact.
+
+**[November cycle reconstruction](yt-maint/ACTIVE_CHAIN.md#november-cycle-reconstruction).**
+Paired LLDB and Frida measurements recover the startup phase and all
+1,000 per-port date and timer positions on seven launches. A different
+mount path displaced midnight by one port at 14,750 cycles.
+
+**[Loader alignment and string allocation](yt-maint/ACTIVE_CHAIN.md#loader-alignment-and-string-allocation).**
+Thirty paired DOS controls cover the loader boundary at 43 to 44 bytes
+and ten full scans verify all four BASIC free-block walks. Startup prediction
+covers the tested 14,750-cycle command and 36–60 byte mount paths.
+
+**[Ordinary costs and rate prediction](yt-maint/ACTIVE_CHAIN.md#ordinary-port-costs-and-startup-across-rates).**
+The 60-byte Base estimator models stock comparisons, midnight and
+slice-limited I/O. It uses 21 calibration rates and was tested at 20
+midpoints and six nearby rates. Measured positions reproduce 47 full
+port blocks. Five of six original edge startups match exactly.
+
+**[Loader edge and IRQ accounting](yt-maint/ACTIVE_CHAIN.md#loader-edge-timer-interrupts-and-changed-stocks).**
+The local read and seek rule resolves the 11,010 miss across 36 consecutive
+rates. The new traces isolate 1,041 timer interrupts and verify 39 port
+blocks with measured clocks, including two full-stock permutations at
+three rates.
+
+**[Partial inventory and scan drift](yt-maint/ACTIVE_CHAIN.md#partial-port-inventory-and-scan-drift).**
+Four stock-only edits and eight additional full-stock controls reproduce
+28 post-tax blocks with measured clocks. Combining forecasts reduces
+full-stock drift. On partial stock, averaging fixes both single-path
+date misses but increases TIMER errors.
+
+**[Promotion edges and repeated transfer clipping](yt-maint/ACTIVE_CHAIN.md#promotion-edges-and-repeated-transfer-clipping).**
+Nine stock-edge and five empty controls match Go with measured clocks.
+Three handler traces separate millisecond exhaustion from the per-call
+cycle debit.
+
+**[Port transfer resumption](yt-maint/ACTIVE_CHAIN.md#port-transfer-resumption).**
+Verified 23,976 queue dispatches from handler entries, including 3,314
+budget resets. Ten changed launches expose 96 TIMER and four DATE misses
+in the existing fit.
+
+**[Scheduled events and mount length](yt-maint/ACTIVE_CHAIN.md#scheduled-events-and-mount-length).**
+Both counters match for 7,992 dispatches given measured future deadlines.
+The original mount estimate matches 29 of 30 changed launches.
+
+**[Cursor writes and callback deadlines](yt-maint/ACTIVE_CHAIN.md#cursor-writes-and-callback-deadlines).**
+The VGA write model resolves the four-cycle miss given a reference shell
+exit position. Entry queue replay matches all 11,988 next deadlines and
+both cycle counters, including 3,996 held-out dispatches. See the follow-up below.
+
+**[November startup and scan propagation](yt-maint/ACTIVE_CHAIN.md#november-startup-and-scan-propagation).**
+Rate and path length alone reproduce 117 tested launch combinations.
+Given handler positions, one initial snapshot per run reproduces all 15,976
+subsequent queue and scanline observations. The unseeded model matches
+23,976 resumed budgets and splits but differs on 28 draw timestamps.
+Next, trace pre-scan dispatch rounding, derive the first transfer position
+and intervening guest costs, and test independent rate/path boundaries.
+Keep exact replay gated on observations.
+
+**Remaining gates.** Real concurrent movement remains unobserved. Check
+exact cloak equality with independent native inputs. Check prolonged
+occupation and actual title transfer. The separate single-Base civil-war
+population controls still end on day 311. Predict transitions where
+neighboring rates disagree and verify unseen paths before broadening exact
+admission. Vary economic inputs
+separately and qualify arbitrary worlds before changing playable sequencing,
+RNG or persistence.
+Native Windows execution, filesystem power-loss recovery and real BBS node
+acceptance still require target environments. General DOS save interchange
+is outside the admitted replay profiles.
 
 ### Completed bounded departure/stock replay
 

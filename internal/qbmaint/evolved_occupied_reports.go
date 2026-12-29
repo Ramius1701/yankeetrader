@@ -209,6 +209,18 @@ func ReplayEvolvedOccupiedAux(before map[string][]byte, world []byte, in AuxInpu
 	if b[0]+stats.Losses[0] != a[0] || b[1]+stats.Losses[1] != a[1] || b[2] != a[2] {
 		return fail("casualty/physical faction conservation")
 	}
+	merc := []string{}
+	for _, b := range tail.Battles {
+		merc = append(merc, fmt.Sprintf(" *** %d Mercenaries attacking %d fighters beloning to The Xannor!", b.InitialForce, b.InitialDefenders), " *** The Mercenaries Won!")
+	}
+	return formatChildReports(before, in, stats, extra, merc, nil, 0)
+}
+
+func formatChildReports(before map[string][]byte, in AuxInputs, stats OccupiedReportStats, extra, merc []string, roster []byte, regen int) (map[string][]byte, OccupiedReportStats, error) {
+	fail := func(s string) (map[string][]byte, OccupiedReportStats, error) {
+		return nil, OccupiedReportStats{}, fmt.Errorf("child reports: %s", s)
+	}
+	b := stats.Physical[1]
 	stats.Scores = [2]int{100 * b[0], 100 * b[1]}
 	leader := max(stats.Scores[0], stats.Scores[1])
 	if leader <= 0 {
@@ -226,7 +238,7 @@ func ReplayEvolvedOccupiedAux(before map[string][]byte, world []byte, in AuxInpu
 		}
 		stats.PercentHundredths[i] = int(q)
 	}
-	news, board, e := formatAuxReports(in, stats.Scores[0], [3]bool{}, nil)
+	news, board, e := formatRegenerationReports(in, stats.Scores[0], [3]bool{}, nil, regen)
 	if e != nil {
 		return fail(e.Error())
 	}
@@ -238,11 +250,7 @@ func ReplayEvolvedOccupiedAux(before map[string][]byte, world []byte, in AuxInpu
 	if len(extra) > 0 {
 		news = []byte(string(news[:at]) + strings.Join(extra, "\r\n") + "\r\n" + string(news[at:]))
 	}
-	if len(tail.Battles) > 0 {
-		merc := []string{}
-		for _, b := range tail.Battles {
-			merc = append(merc, fmt.Sprintf(" *** %d Mercenaries attacking %d fighters beloning to The Xannor!", b.InitialForce, b.InitialDefenders), " *** The Mercenaries Won!")
-		}
+	if len(merc) > 0 {
 		marker := []byte{0x1a}
 		if !bytes.HasSuffix(news, marker) {
 			return fail("news EOF framing")
@@ -260,5 +268,8 @@ func ReplayEvolvedOccupiedAux(before map[string][]byte, world []byte, in AuxInpu
 	lines := strings.Split(string(board), "\r\n")
 	lines[len(lines)-3] = fmt.Sprintf("  %15s  %7s%%    %15s  %6s%%", comma(stats.Scores[0]), percent(stats.PercentHundredths[0]), comma(stats.Scores[1]), percent(stats.PercentHundredths[1]))
 	board = []byte(strings.Join(lines, "\r\n"))
+	if roster != nil {
+		board = rankBoard(board, roster[:50*RecordSize], stats.Scores[0], stats.Scores[1], roster[50*RecordSize:])
+	}
 	return map[string][]byte{"YTNAME.DAT": bytes.Clone(before["YTNAME.DAT"]), "YTYNEWS.DAT": bytes.Clone(before["YTNEWS.DAT"]), "YTRMSG.DAT": {}, "YTNEWS.DAT": news, "YTSCORE.ASC": board}, stats, nil
 }
