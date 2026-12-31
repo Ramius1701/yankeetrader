@@ -1,6 +1,6 @@
 # Yankee Trader: Resurrection
 
-Version **0.1.0**, with the original game by Alan Davenport, based on Yankee Trader Version 3.6. A reconstruction for local play and BBS doors, built with Go/GoDoors. The first playable milestone supports persistent players, sector navigation, cloak-aware adjacent-sector sensors, directed path finding and confirmed autopilot, cargo trading, Earth equipment purchases, automatic saves, and planet creation, production, transfers and banking, plus port buyouts, personal treasury collection, teams/shared planets, and daily port/planet production and turn maintenance. The original DOS distribution and research evidence are untouched. The app name, semantic version, original creator and version, and repository link come from [`internal/version`](internal/version/version.go); run `./bin/yt -version` to display the release identity.
+Version **0.2.0**, with the original game by Alan Davenport, based on Yankee Trader Version 3.6. A reconstruction for local play and BBS doors, built with Go/GoDoors. The first playable milestone supports persistent players, sector navigation, cloak-aware adjacent-sector sensors, directed path finding and confirmed autopilot, cargo trading, Earth equipment purchases, automatic saves, and planet creation, production, transfers and banking, plus port buyouts, personal treasury collection, teams/shared planets, and daily port/planet production and turn maintenance. The original DOS distribution and research evidence are untouched. The app name, semantic version, original creator and version, and repository link come from [`internal/version`](internal/version/version.go); run `./bin/yt -version` to display the release identity.
 
 CI runs DOS maintenance evidence and Go replay fixture checks in parallel
 with the Go tests, remaining evidence, terminal and packaging job. Each
@@ -52,11 +52,11 @@ Click any screenshot to view it at full size.
 Release packages provide Linux x86-64/ARM64 tarballs and a Windows x86-64 ZIP,
 including a standalone executable, [sysop cheat sheet](docs/SYSOP_CHEAT_SHEET.md),
 full save/restore guidance, credits, third-party notices and build provenance.
-The published [v0.1.1-sysop.1 tester build](https://github.com/robbiew/yankeetrader/releases/tag/v0.1.1-sysop.1)
-is Linux x86-64 only and includes playable `qb36-v1` plus the Door32 negative-handle
-fix. The Windows x86-64 and Linux ARM64 packages from v0.1.0 predate that profile;
-use a current source build for those platforms. Native Windows/live-BBS acceptance
-remains pending.
+The v0.2.0 packages include playable `qb36-v1`, the Unix Door32 negative-handle
+fix, DOORDROP.INI 1.0 support and optional daily cloak wear on all three targets.
+Before upgrading, stop every node and maintenance job, then back up the raw data
+directory and matching binary. [Review schema 35 compatibility and rollback](docs/SYSOP.md#upgrade-and-rollback).
+Live BBS acceptance remains host-specific.
 
 Tagged `vX.Y.Z` builds create a **draft** [GitHub Release](https://github.com/robbiew/yankeetrader/releases)
 with SHA-256 checksums; a maintainer reviews and publishes it. Archive verification
@@ -82,7 +82,7 @@ in-memory source bytes, preserving the original defects for comparison. Fresh
 [January 9/10/11 controls](research/yt-initializer-replay/JANUARY10.md) across
 2026–2028 verify the class-dependent January 10 zero residue; that date is now
 admitted without changing any previously supported source fingerprints.
-**Playable QB generation is available in this source build and the Linux x86-64
+**Playable QB generation is available in v0.2.0 and the Linux x86-64
 v0.1.1-sysop.1 tester build** (the v0.1.0 packages predate it). To initialize a separate
 world, use `-init -generation-profile qb36-v1 -qb-state 0xc805 -qb-date 2027-01-01`.
 The saved typed recipe records the profile, raw 24-bit post-RANDOMIZE state,
@@ -355,10 +355,11 @@ The original menus and manual include features still under reconstruction.
 Selecting an unavailable action says so; danger-scanner status reflects the installed hardware. Ship balances and inventory come from the current Go world,
 including its existing deliberate differences from DOS starting equipment.
 The startup screens identify this project as Yankee Trader: Resurrection
-0.1.0, say “Original game by Alan Davenport” and “Based on Yankee Trader
+0.2.0, say “Original game by Alan Davenport” and “Based on Yankee Trader
 Version 3.6,” and link to the
 [GitHub repository](https://github.com/robbiew/yankeetrader). No registration
-code is required. Original DOS artwork remains preserved in the archive.
+code is required. The startup smoke test checks both screens against the
+version declared in `internal/version/version.go`. Original DOS artwork remains preserved in the archive.
 
 See [startup evidence and limits](research/yt-startup/RECOVERY.md) and the
 [title](evidence/startup/title.png), [ship information](evidence/startup/info.png),
@@ -1145,7 +1146,7 @@ even a generous offer can be refused. Mercenaries remember your attacks until
 reconnect, and planet guards refuse to negotiate. Ordinary B still buys ports.
 
 Payment, recruitment, entry and mine aftermath save atomically. Unresolved groups
-continue blocking normal actions. The current save format is version 27. See the
+continue blocking normal actions. The current save format is version 35. See the
 [recovered rules](research/yt-mercenaries/HOSTILITY.md) and
 [implementation policies and validation](research/yt-mercenaries/IMPLEMENTATION.md).
 
@@ -3323,9 +3324,95 @@ alone on 117 tested combinations. Given transfer positions, the Go model
 matches both cycle counters and the PIC tick on 23,976 DOS dispatches.
 One initial snapshot per scan gives bit-exact follow-up queues and scanlines
 on eight runs. Without snapshots, 28 draw timestamps differ slightly.
-Predicting transfer positions and qualifying arbitrary launches remain open.
+The guest-cost replay below resolves these differences.
 Research only. Gameplay and save formats are unchanged.
 Run `go test ./internal/qbmaint -run 'NovemberBoot|NovemberPropagation'`.
+
+[Guest costs and deferred draws](research/yt-maint/ACTIVE_CHAIN.md#guest-costs-and-deferred-draws)
+reconstructs 54,048 DOS call positions from startup and measured guest
+work across eight launches. Deferring draws when pre-scan transfers
+exhaust a tick resolves all 28 rounding differences. All 15,984 scan
+transfers match the DOS positions, queues, scanlines and resumed budgets
+without measured positions or queue seeds. Predicting guest work for
+unseen inputs remains open. Gameplay and saves are unchanged.
+Run `go test ./internal/qbmaint -run 'NovemberGuest|NovemberPropagation'`.
+
+[Transfer instruction paths and IRQ0](research/yt-maint/ACTIVE_CHAIN.md#transfer-instruction-paths-and-irq0)
+model the two seeks, write and read through the following DATE call.
+From each observed write seek, Go matches 323,676 following DOS call
+positions and 423 interrupt entries across 81 controls.
+
+[November clock paths and setup](research/yt-maint/ACTIVE_CHAIN.md#november-clock-paths-and-setup)
+match 81,000 TIMER positions from individual DATE anchors. Eight full
+replays from the first TIMER through the last read match all 54,048
+positions and 15,984 transfer queues with elapsed core charges removed.
+They share one startup instruction profile. Two adjacent Quarter rates
+also share all 999 TIMER paths after accounting for lost cycle refunds.
+Regression tests cover sub-cycle cursor grants and completed string
+operations across interrupts.
+Run `go test ./internal/qbmaint -run 'November(Date|Guest|SetupCursor|Transfer)'`.
+
+[November TIMER arithmetic](research/yt-maint/ACTIVE_CHAIN.md#november-timer-arithmetic)
+derives the first 999 TIMER-to-write-seek paths from inventory and
+separate DATE and TIMER reads. [Clock costs and threshold scans](research/yt-maint/ACTIVE_CHAIN.md#clock-costs-and-threshold-scans)
+replace the 31 per-tick charges with arithmetic and branch costs.
+[Final port and later clocks](research/yt-maint/ACTIVE_CHAIN.md#final-port-and-later-clocks)
+extend the forecast through port 1,000’s DATE and TIMER. All 6,758
+positions and the post-tax port block match DOS in each of 134 scans,
+including nine near-threshold controls. [Startup loops and later clocks](research/yt-maint/ACTIVE_CHAIN.md#startup-loops-and-clocks-through-tick-44)
+extend coverage through PIT advance 44. The forecast models 698
+of 762 setup intervals and tracks heap splits and joins to locate
+exceptional DATE, TIMER and read paths. A separate DOS instruction
+trace checks 45 intervals, including all four long allocator walks.
+[November instruction costs](research/yt-maint/ACTIVE_CHAIN.md#november-instruction-costs)
+derive the other 64 setup charges from dispatch frequencies and
+string iterations. Two DOS runs check loader work, write alignment
+and individual heap transitions.
+[Changed startup files and slower clocks](research/yt-maint/ACTIVE_CHAIN.md#changed-startup-files-and-slower-clocks)
+cover six expanded message files and two text changes. The private Go
+forecast repeats the message I/O loop and adjusts the five heap spans
+from the before files. Three separate Base scans extend coverage to
+PIT advance 50 at 6,000 cycles/ms. All 11 runs match DOS through the
+last port TIMER and the post-tax port block. These bounded checks
+reuse a shared instruction profile and calibrated costs.
+[Message contents and loader deadlines](research/yt-maint/ACTIVE_CHAIN.md#message-contents-and-loader-deadlines)
+add 19 scans and six loader controls. At fixed counts, replacing
+all message bodies with spaces or letters changed only YTRMSG.DAT.
+The forecast now derives message loop adjustments, late clock
+normalization and loader callback losses from the file size, operands
+and execution schedule. Five slower scans with expanded heaps match
+all DOS handler positions from the first TIMER through the last port
+and the complete post-tax port block. Only the tested inputs qualify.
+[Radio retention and mount timing](research/yt-maint/ACTIVE_CHAIN.md#radio-retention-and-mount-timing)
+add 14 message controls and seven mount controls. Empty and single-record
+files now follow their shorter startup paths. The retained count drives
+heap placement. The private forecast matches DOS message compression,
+all positions from the first TIMER through port 1,000’s TIMER and the
+post-tax port block in these controls. At 6,500 cycles/ms, increasing
+the mount from 55 to 56 bytes moves the first TIMER by 6,499 cycles.
+[Mixed retention and deleted players](research/yt-maint/ACTIVE_CHAIN.md#mixed-retention-and-deleted-players)
+cover five- and eight-record files in 13 more scans, including four
+retention patterns on both sides of the 55/56-byte mount transition.
+The active research replay now marks incoming messages involving a
+deleted player as sender or recipient.
+[Deletion and cloak expiry](research/yt-maint/ACTIVE_CHAIN.md#deletion-and-cloak-expiry)
+now cover nine measured starts in `qbmaint.ReplayDeletionChain`. The
+two same-player cases run three days. Expiry defers deletion on day
+310, deletion marks four messages on day 311 and day 312 retains
+only the unrelated message. In a separate two-day run, S is deleted,
+Q receives eight combat messages and T wins a planet in sector 1957.
+Go matches all six files each day using its own output for the next day.
+The deletion schedules still use measured clocks.
+
+The private [November timing forecast](research/yt-maint/ACTIVE_CHAIN.md#radio-timing-holdouts)
+accepts all 504 read/unread combinations of three to eight template
+messages at 14,750 cycles/ms with a 60-byte mount. Eight additional
+patterns have independent DOS checks. Other combinations are predictions.
+Run `go test ./internal/qbmaint -run 'TestDeletion|TestNovemberRetention'`.
+CI runs the full suite with `go test -race -timeout 20m -count=1 ./...`
+to allow for the cumulative cost of the maintenance replay fixtures.
+Gameplay, public estimates and saves are unchanged.
+Run `go test ./internal/qbmaint -run 'November(Retention|Timer|ForecastScan|Guest|Threshold|LateClock|ExtendedClock|SlowerClock|InputPaths|MessagePaths|InitialSpans|InstructionPaths|SetupShape|PathAccounting)'`.
 
 [Day 311 and paired outbreaks](research/yt-maint/ACTIVE_CHAIN.md#day-311-and-paired-outbreaks)
 extend the original 12 civil-war runs through the next day using Go-generated files.

@@ -25,7 +25,7 @@ func ReplayPlayerCleanup(world, names, radio []byte, day int) (players, director
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	deleted := map[int]bool{}
+	var deleted [52]bool
 	aliases := map[string]bool{}
 	var expired []int
 	for r := 2; r <= 51; r++ {
@@ -38,7 +38,7 @@ func ReplayPlayerCleanup(world, names, radio []byte, day int) (players, director
 			deleted[r] = true
 			aliases[strings.TrimSpace(string(old[:41]))] = true
 		}
-		if old[128] != 0 && next[128] == 0 {
+		if cloakExpired(old, next) {
 			expired = append(expired, r)
 		}
 	}
@@ -58,35 +58,51 @@ func ReplayPlayerCleanup(world, names, radio []byte, day int) (players, director
 	}
 	// Discard previously read rows first. Deletion marks surviving rows read,
 	// leaving their physical removal to the next compression pass.
-	for len(radio) > 0 {
-		row := bytes.Clone(radio[:86])
-		radio = radio[86:]
-		if row[3] == 0 {
-			continue
-		}
-		clear(row[84:])
-		for _, off := range []int{4, 8} {
-			id, ok := integer([4]byte(row[off : off+4]))
-			if !ok {
-				return nil, nil, nil, fmt.Errorf("invalid radio participant")
-			}
-			if deleted[id] {
-				clear(row[:4])
-			}
-		}
-		messages = append(messages, row...)
+	messages, err = cleanupRadio(radio, deleted)
+	if err != nil {
+		return nil, nil, nil, err
 	}
 	for _, id := range expired {
 		date := time.Date(2026, 1, day, 0, 0, 0, 0, time.UTC)
-		var row [86]byte
-		for i, n := range []int{1, id, -2} {
-			raw := encode(n)
-			copy(row[4*i:], raw[:])
-		}
-		copy(row[12:84], fmt.Sprintf("%-72s", date.Format("Your cloaking energy ran out at 15:04:05 on 01-02-2006!")))
-		messages = append(messages, row[:]...)
+		messages = appendExpiry(messages, id, date.Format("01-02-2006"), "00:00:00")
 	}
 	return players, directory, messages, nil
+}
+
+func cloakExpired(old, next []byte) bool {
+	return old[88] != 0 && next[88] != 0 && old[128] != 0 && next[128] == 0
+}
+
+func appendExpiry(mail []byte, id int, date, clock string) []byte {
+	var row [86]byte
+	for i, n := range []int{1, id, -2} {
+		raw := encode(n)
+		copy(row[4*i:], raw[:])
+	}
+	body := fmt.Sprintf("Your cloaking energy ran out at %s on %s!", clock, date)
+	copy(row[12:84], fmt.Sprintf("%-72s", body))
+	return append(mail, row[:]...)
+}
+
+// Startup removes old read rows before deletion marks messages in either
+// direction. Marked records retain their addresses and body until next startup.
+func cleanupRadio(radio []byte, deleted [52]bool) ([]byte, error) {
+	if len(radio)%86 != 0 {
+		return nil, fmt.Errorf("partial active mail")
+	}
+	out := compressRadio(radio)
+	for mail := out; len(mail) > 0; mail = mail[86:] {
+		for _, off := range []int{4, 8} {
+			id, ok := integer(activeRaw(mail, off))
+			if !ok {
+				return nil, fmt.Errorf("invalid radio participant")
+			}
+			if id >= 2 && id < len(deleted) && deleted[id] {
+				clear(mail[:4])
+			}
+		}
+	}
+	return out, nil
 }
 
 // SHA-256 of each original world, directory and radio concatenated in that order.

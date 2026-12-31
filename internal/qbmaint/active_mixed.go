@@ -50,6 +50,18 @@ func scanTiming(first int) mixedTiming {
 }
 
 var mixedSchedules = map[mixedDay]mixedTiming{
+	{activeDeferredDelete, 312}: {firstLate: 34, secondLate: 9, moves: 4, mineAfter: 4, selection: true},
+	{activeDeleteAward, 309}:    {firstLate: 95, secondLate: 2, moves: 3, selection: true, award: true},
+	{activeDeleteAward, 310}:    {firstLate: 41, moves: 4, selection: true},
+
+	{activeDeleteFleet, 309}:    {firstLate: 31, moves: 2},
+	{activeDeleteFleet, 310}:    {firstLate: 37, secondLate: 18, moves: 3, mineAfter: 3, selection: true},
+	{activeDeferredDelete, 310}: {firstLate: 34, moves: 3},
+	{activeDeferredDelete, 311}: {firstLate: 27, secondLate: 4, moves: 2},
+	{activeDeletePair, 309}:     {firstLate: 25, secondLate: 2, moves: 3},
+	{activeDeletePair, 310}:     {firstLate: 42, moves: 3},
+
+	{activeDelete, 311}:        {firstLate: 29, secondLate: 5, moves: 2},
 	{activeHuntSix, 310}:       {second: 6, firstLate: 38, moves: 1},
 	{activeHuntQuiet, 310}:     {firstLate: 38, moves: 1},
 	{activeHuntThree, 310}:     {second: 3, firstLate: 40, moves: 4},

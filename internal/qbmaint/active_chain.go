@@ -95,6 +95,11 @@ const (
 	activeCross14
 	activeCross1475
 	activeCross161
+	activeDeferredDelete
+	activeDeletePair
+	activeDeleteLottery
+	activeDeleteFleet
+	activeDeleteAward
 )
 
 // ReplayActiveChain accepts only the qualified October and November controls. Clocks
@@ -193,7 +198,6 @@ func replayActiveChain(before map[string][]byte, late bool) ([]ActiveDay, error)
 	if late && profile != activeS501 && profile != activeS2 {
 		return nil, fmt.Errorf("unknown late maintenance world")
 	}
-	var rows []ActiveDay
 	first, last := 309, 310
 	switch profile {
 	case activeLottery:
@@ -203,6 +207,11 @@ func replayActiveChain(before map[string][]byte, late bool) ([]ActiveDay, error)
 		activeMix5, activeGuard1, activeDesert, activeRevenge, activePursuit:
 		last = 309
 	}
+	return runActiveDays(before, profile, first, last, late)
+}
+
+func runActiveDays(before map[string][]byte, profile activeProfile, first, last int, late bool) ([]ActiveDay, error) {
+	rows := make([]ActiveDay, 0, last-first+1)
 	for day := first; day <= last; day++ {
 		if late && day == 310 {
 			if profile == activeS501 {
@@ -213,8 +222,8 @@ func replayActiveChain(before map[string][]byte, late bool) ([]ActiveDay, error)
 		}
 		var row ActiveDay
 		var err error
-		if profile == activeLottery {
-			row, err = lotteryDay(before, day)
+		if profile == activeLottery || profile == activeDeleteLottery {
+			row, err = lotteryDay(before, day, profile == activeDeleteLottery)
 		} else {
 			row, err = activeDay(before, day, profile)
 		}
@@ -351,7 +360,7 @@ func activeDay(before map[string][]byte, day int, profile activeProfile) (Active
 		return row, err
 	}
 	// Apply cloak wear before detection. Refresh scores after encounters.
-	players, deleted, err := preparePlayers(w, day)
+	players, deleted, err := preparePlayers(w, day, profile == activeDeferredDelete)
 	if err != nil {
 		return row, err
 	}
@@ -388,6 +397,22 @@ func activeDay(before map[string][]byte, day int, profile activeProfile) (Active
 	}
 	marker := encode(markerDay)
 	copy(w[81:], marker[:])
+	// Compress only incoming mail. Encounter and award reports append later.
+	mail, err := cleanupRadio(before["YTRMSG.DAT"], deleted)
+	if err != nil {
+		return row, err
+	}
+	for id := 2; id <= 51; id++ {
+		if cloakExpired(before["YTDATA.DAT"][(id-1)*RecordSize:], players[(id-2)*RecordSize:]) {
+			stamp, err := maintenanceDate(reports.NewsDate)
+			if err != nil {
+				return row, err
+			}
+			mail = appendExpiry(mail, id, stamp, reports.NewsClock)
+		}
+	}
+	before = maps.Clone(before)
+	before["YTRMSG.DAT"] = mail
 	files, err := gatewayReports(before, w, reports, m, l)
 	if err != nil {
 		return row, err
@@ -404,20 +429,7 @@ func activeDay(before map[string][]byte, day int, profile activeProfile) (Active
 		files["YTNEWS.DAT"] = append(append(news[:len(news)-1], award.LotteryNews...), 26)
 		files["YTRMSG.DAT"] = append(files["YTRMSG.DAT"], award.Radio...)
 	}
-	files["YTNEWS.DAT"] = deletionNews(files["YTNEWS.DAT"], before["YTDATA.DAT"], players)
-	// Expire messages addressed to the deleted slot in place. DOS leaves
-	// the old recipient, sender and padded message body in each record.
-	mail := files["YTRMSG.DAT"]
-	if len(mail)%86 != 0 {
-		return row, fmt.Errorf("partial active mail")
-	}
-	for len(mail) > 0 {
-		recipient, ok := integer(activeRaw(mail, 4))
-		if ok && recipient >= 2 && recipient <= 51 && deleted[recipient] {
-			clear(mail[:4])
-		}
-		mail = mail[86:]
-	}
+	files["YTNEWS.DAT"] = playerMaintenanceNews(files["YTNEWS.DAT"], before["YTDATA.DAT"], players)
 	files["YTDATA.DAT"] = w
 	row.GatewayDay = GatewayDay{Day: day, Draws: p.Draws + m.Draws + l.Draws, FinalState: l.FinalState, LotteryCandidate: candidate, Files: files}
 	row.BeforeCandidate, row.BeforeGround, row.BeforeDesertion = m.BeforeCandidate, m.BeforeGround, l.hiring.beforeDesertion
@@ -530,6 +542,34 @@ func ReplayCivilMaintenance(before map[string][]byte, second, cycles int) (Activ
 	return activeDay(before, 310, profile)
 }
 
+// ReplayDeletionChain runs consecutive days from one of nine measured
+// six-file starts. Only the starting fingerprint selects the clock schedule.
+func ReplayDeletionChain(before map[string][]byte) ([]ActiveDay, error) {
+	digest, err := activeFingerprint(before)
+	if err != nil {
+		return nil, err
+	}
+	switch digest {
+	case "a194d00eae1c23a35044ca80074b7efd81693923f43d47a8fb44e0456213f060", // original mixed mail
+		"2f92395d18ddd6960fcade86f156a4671d145a415ad602c4d8c2639fab2ab5ac", // R at .01
+		"61ed1a24d105979696ab23afa8f885e39ff0a970a14afc2efeb10b35f8f76ba8": // R at .05
+		return activeDaysFrom310(before, activeDelete, 311)
+	case "f849b796a0c0eeae2924a0d88183676ab0daf4db88eb4cd73d68881f44d019cb", // Q at .01
+		"34795ad16485a38e82aa6b67f7fcc9dde0a1e0c6d153b95958762f9545658585": // Q at .05
+		return runActiveDays(before, activeDeferredDelete, 310, 312, false)
+	case "97b3b54128cf67f049f7c42b0eb10cfaea976293bcca360d3eeb4a267d664955": // deletion, combat and lottery
+		return runActiveDays(before, activeDeleteAward, 309, 310, false)
+	case "5b4a5969bce057d3234cb5346b99277d02b74329520e04e107b2593ebc47635c": // pair
+		return runActiveDays(before, activeDeletePair, 309, 310, false)
+	case "55b62295cd6253c4312ab2f9c1fd208ee5dbbff4a4d5c662a36236565998ed6a": // jackpot
+		return runActiveDays(before, activeDeleteFleet, 309, 310, false)
+	case "0b6f6ef406ac7ea24f30961af736825af200da3b90782234b3510df2bb4d30a0": // lottery
+		return runActiveDays(before, activeDeleteLottery, 298, 299, false)
+	default:
+		return nil, fmt.Errorf("unqualified deletion world")
+	}
+}
+
 // ReplayCivilChain continues the selected day-310 run at 00:00:02 on
 // day 311 with 2,000,000 cycles. No intermediate file is supplied by the caller.
 func ReplayCivilChain(before map[string][]byte, second, cycles int) ([]ActiveDay, error) {
@@ -544,16 +584,7 @@ func ReplayCivilChain(before map[string][]byte, second, cycles int) ([]ActiveDay
 }
 
 func activeDaysFrom310(before map[string][]byte, profile activeProfile, last int) ([]ActiveDay, error) {
-	days := make([]ActiveDay, 0, last-309)
-	for day := 310; day <= last; day++ {
-		row, err := activeDay(before, day, profile)
-		if err != nil {
-			return nil, fmt.Errorf("active day %d: %w", day, err)
-		}
-		days = append(days, row)
-		before = row.Files
-	}
-	return days, nil
+	return runActiveDays(before, profile, 310, last, false)
 }
 
 func checkCivilWorld(before map[string][]byte) error {

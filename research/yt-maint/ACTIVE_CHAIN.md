@@ -1784,6 +1784,956 @@ python3 scripts/test_recover_port_callbacks.py
 go test -count=1 ./internal/qbmaint -run 'NovemberBoot|NovemberPropagation'
 ```
 
+### Guest costs and deferred draws
+
+The eight full-queue November controls above now have independent guest
+work observations. From the estimated startup TIMER, the Go research
+replay derives all 6,756 call positions through the last port read per
+run (54,048 total). All 15,984 transfers match the archived handler
+positions, ordered event times and handlers, scanlines, resumed ticks
+and both cycle counters. The calculation consumes no absolute call
+positions, measured queue seeds or target output bytes.
+
+#### Why the 28 timestamps differed
+
+The earlier unseeded calculation advanced the display through the last
+cycle of every millisecond before the first scan write. A DOS transfer
+can instead consume the rest of a tick while a draw is still pending.
+For that draw DOSBox subtracts one millisecond before adding the line
+period. Reversing those operations changes binary64 rounding. The
+difference persists through subsequent draws until another frame resets
+the sequence. In the 14750/60 control, for example, read 770 enters
+with 115 cycles left in the millisecond and requests 137 bytes. The
+transfer alone costs 548 cycles before the read delay. The pending draw
+must wait until the next tick.
+
+The model begins with the first complete text frame due one frame
+period after tick five. This timing is inferred from the controls.
+Scheduling active draws one frame earlier would leave just 12 cycles
+instead of the observed 14-cycle read charge at call 130 on 14750/60.
+Each transfer charges four cycles per byte. A read first charges at
+most floor(rate/1024), limited by the budget to the next callback.
+The combined debit clips at tick end. Outside-core I/O after the
+transfer is separate. For instance, call 850 also has four cursor writes.
+The old transfer-only test retains all 28 differences as a negative
+control. The guest replay checks every event with exact equality.
+
+#### Evidence and limits
+
+The observer accumulates the change in nonnegative combined CPU budget
+on each outermost normal-core invocation and counts byte I/O outside
+that core separately. Nested clock execution stays in the core total.
+The four fields per interval are DOS function, requested transfer bytes,
+core cost and outside-core byte I/O. Go checks read charges against the
+scheduler. During the scan, the only per-interval timing inputs needed
+to advance positions are core costs. The replay checks observed I/O
+against its calculated charges. These costs include execution overhead
+and depend on the specific guest path and scheduling. Predicting them
+on unseen worlds remains open.
+
+Each clean/observed DOS pair must match logs and all six files. Packing
+also compares all 6,880 DOS handler entries with the independent resume
+archive before discarding positions. The committed fixture contains
+only work rows and file hashes. Failed controller attempts were excluded.
+A retry with a longer watchdog at 10000/37 was reproduced byte for byte
+with the ordinary controller. No change to the controller is required.
+On the pinned host, use a new directory and repeat missing cases with
+`--case` if needed.
+
+```sh
+scratch=$(mktemp -d)
+python3 scripts/recover_guest_cost.py "$scratch/raw" --frida-module "$FRIDA_MODULE"
+python3 scripts/recover_guest_cost.py "$scratch/guest.gz" --pack "$scratch/raw"
+python3 scripts/test_recover_port_callbacks.py
+go test -count=1 ./internal/qbmaint -run 'NovemberGuest|NovemberPropagation'
+```
+
+### Transfer instruction paths and IRQ0
+
+The Go research replay now calculates four intervals starting at the
+write seek for each port. The next four boundaries are the write,
+read seek, read and DATE. In tests that start with a measured seek,
+no intermediate position or interrupt marker is supplied. In the eight
+guest replays above, the write seek itself comes from earlier work.
+
+#### Separating instruction work and scheduling
+
+The normal-core observer records entry and exit CPU counters. A negative
+exit includes an unsuccessful final cycle check. Subtract that one cycle
+when measuring foreground work, preserving any additional work completed
+past the grant. The model reinstates the check on exhaustion and clips
+the consumed budget at tick end. DOS transfer charges are separate.
+
+| Interval after DOS handler | Normalized work before IRQ0 |
+| --- | --- |
+| Write seek | 17 |
+| Write | 1,888–1,911 across 18 observed ordinal ranges |
+| Read seek | 163 |
+| Read through next DATE | 106 except 102, 208 and 951 at ports 232, 466 and 695 |
+
+The write table in `active_transfer_paths.go` records the cost and first
+string-operation offset for each range. On each write the pinned normal
+core enters DoString with operation 21 and CX 25 three times. Relative
+to the first operation the others start 474 and 945 cycles later.
+Each charges 24 additional iterations and can overrun the CPU grant.
+An overrun at a tick boundary consumes guest work beyond the tick even
+though the next tick receives its full budget. These are measured path
+classes for this scan. The BASIC branch conditions selecting them and
+the unusual read tails remain to be derived independently.
+
+IRQ0 service starts on dispatch of a due PIT event and includes INT 1Ch.
+The fitted normalized cost is 15 plus a byte-write delay. The model
+clips the delay after eleven cycles when the grant reaches that point.
+At 10000/37, port 403, the 16-cycle grant leaves five cycles for the
+delay. At 11011/60 Base, call 1408, the first normal-core invocation
+takes the seek's 15-cycle grant to -1. The next runs from seven to six
+before vector 8. This explains a one-cycle shift of IRQ entry without
+an additional foreground charge. The rule for that seek boundary and
+the delay model are inferred from these observations. The measured
+entry-to-IRET durations in the older IRQ study use different endpoints.
+
+#### Coverage and remaining inputs
+
+* All 81 IRQ, partial and threshold controls reproduce 323,676 following
+  call positions and 423 IRQ entries in the modeled intervals. Each group
+  of four starts from its own observed seek.
+* Five paired clean and observed runs provide 19,980 normalized costs
+  and 25 IRQ entries. Three repeat earlier controls with string hooks
+  (14750/60 empty, 10000/37 half and 11011/60 Base). Two additional
+  launches at 12177/51 empty and 14555/58 mixed use only the core and
+  interrupt hooks. Counts overlap the older studies. All five compare
+  logs and six output files. The archive stores output hashes, call
+  positions, normalized costs, nested IRQ positions and string offsets.
+  Failed observer attempts were excluded.
+* The eight integrated runs check the original core observations and
+  separately zero the 3,995 modeled charges per run. Their inputs end
+  at the final read entry, before its DATE tail. All 54,048 positions
+  and 15,984 scan queues still match. At that stage the remaining 2,760 intervals per
+  run include setup and the DATE and TIMER paths. The model still checks
+  I/O observations and requires the same DOS call sequence.
+
+This is bounded research. It does not predict all guest work from a
+save or establish arbitrary IRQ behavior. Repeat on the pinned host
+with the existing module, using a fresh directory. Use `--case` to
+retry individual missing runs before packing the complete set.
+
+```sh
+scratch=$(mktemp -d)
+python3 scripts/recover_transfer_paths.py "$scratch/raw" --frida-module "$FRIDA_MODULE"
+python3 scripts/recover_transfer_paths.py "$scratch/paths.gz" --pack "$scratch/raw"
+python3 scripts/test_recover_port_callbacks.py
+go test -count=1 ./internal/qbmaint -run 'NovemberTransfer|NovemberGuest'
+```
+
+### November clock paths and setup
+
+This extends the transfer study through all 6,755 intervals from TIMER
+122 to read entry 6877. Go checks measured core charges, then repeats
+with **all** charges zeroed. The eight runs reproduce 54,048 handler
+positions and 15,984 dispatches, queues and deadlines. Function and byte
+counts remain inputs. I/O is checked against the model. Neither absolute
+positions nor IRQ markers are scheduler inputs in this integrated test.
+
+* **Setup.** The 762 foreground costs from 14750/60 Empty agree with the
+  earlier decoder capture and all seven other runs. Use that one template
+  at every rate. Three pending end-of-frame callbacks survive the first
+  vertical event. For 255 cursor updates, run a copy of the queue up to
+  the first OUT, then clip four writes to the remaining grant. The 1,020
+  observed writes to 3D4h/3D5h check the call ranges and timing. The
+  inferred return tails are 62 cycles within a block and 70 at its end,
+  with a possible extra failed cycle check in elapsed time.
+* **DATE to TIMER.** Ordinary foreground work costs 3,347 cycles.
+  Port 1 adds 813 after the copies. Ports 233, 235, 467, 701 and 930
+  shift the suffix by +236, +34,506, −4, +110 and +829 respectively.
+  Decoder operation 25 can overrun a grant by one cycle at offsets
+  2,700, 2,842 and 2,884 plus that prefix shift. This accounts for
+  the 16 one-cycle misses at tick boundaries. Starting each interval
+  at its recorded DATE independently matches 81,000 TIMER entries
+  across the existing 39 + 14 + 28 controls, including the final port.
+* **TIMER to write seek.** Each of the 999 paths per run includes
+  two to four charged operation-25 offsets and twelve operation-17
+  sites following operation 8. At those sites a normal one-cycle
+  refund disappears on an exact grant boundary. Remove this charge
+  and nested IRQ service when packing. Go restores them from the
+  computed grants and moves subsequent offsets accordingly. Before
+  refund normalization, 34 of 999 path records differed between
+  13311/54 and 13312/54 Quarter. All 999 now agree. Both replays
+  consume the lower-rate template. This pair does not establish a
+  predictor for other clocks or stock layouts.
+
+The compact fixture records foreground paths, cursor observations and
+six output hashes per case. Two independent observer passes check core
+counts, exits, IRQ nesting, overruns and charged copy offsets against
+one another. Both must match the original 6,880 DOS call snapshots
+(first five fields) and output hashes. Each acquisition also compares
+logs and six files with an unobserved run. A separate cursor pass
+checks the setup reference. Failed attempts are excluded. The cursor
+pass and the retried 14625 TIMER pass used a disposable controller
+with a 150-second watchdog and 160-second outer timeout. The committed
+controller retains its normal deadline.
+
+Repeat with the pinned host and existing Frida module in an empty
+directory. Retry a failed case with `--case` in a fresh directory.
+The portable tests need only the compact fixtures.
+
+```sh
+scratch=$(mktemp -d)
+python3 scripts/recover_clock_paths.py "$scratch/raw" --frida-module "$FRIDA_MODULE"
+python3 scripts/recover_clock_paths.py "$scratch/clock_paths.json.gz" --pack "$scratch/raw"
+python3 scripts/test_recover_port_callbacks.py
+go test ./internal/qbmaint -run 'November(Date|Guest|SetupCursor|Transfer)'
+```
+
+### November TIMER arithmetic
+
+For each of ports 1–999 the private Go model computes foreground
+work, twelve refund sites and the ordered copy offsets before the
+write seek. It uses the day at DATE and the minute at TIMER. Crossing
+midnight between the two reads keeps the earlier day and reduces
+the clock charge by 38. MBF SINGLE subtraction, division, addition
+and multiplication produce elapsed time and production. The charge
+model tracks exponent alignment, rounding and ties, the divide-by-ten
+remainder, rate increases, eight-day stock comparisons and the
+running maximum. A wide stock sum survives until the observed
+rounding points. The scheduler applies interrupts, copy overruns
+and lost refunds separately.
+
+These are inferred costs fitted to the pinned November 6 world
+starting at 23:59:59. After removing commodity work, the original residual
+clock charge was calibrated for PIT advances 0–30. The next study replaces this table. The exceptional
+allocation and copy paths still use scan ordinals. The predictor
+rejects unknown port blocks and unmeasured ticks. This does not
+qualify arbitrary inventories, other start times or playable timing.
+
+The eight earlier clock controls and 16 paired decoder controls
+agree at all 23,976 TIMER paths, including intermediate offsets.
+The repeat controls helped derive the model. Their positions and
+six file hashes are checked against earlier DOS runs. Five additional
+setup controls isolate opcode 17. At 11008 the second refund at
+call 352 is lost, shifting the later offsets and exit by one cycle.
+At 11009 all four succeed. The other losses occur at call 275
+at 10250 and call 356 at 11005 and 14250.
+
+For a separate end-to-end check, reuse only the function and byte
+sequence and 762 setup costs from 14750-60-empty. Start from the
+boot model and compare calls 122–6877 inclusive with the archived
+ordinary, IRQ, partial and empty threshold runs. All 783,696
+positions match across 116 distinct rate/layout pairs at mount
+length 60. This comparison does not use the target positions to
+advance the clock. It stops before the last DATE and TIMER. The
+nine below/nearest/above threshold controls are covered separately below. Existing
+estimates and exact replay admission are unchanged.
+
+Repeat on the pinned DOSBox Staging host with the installed Frida
+module. The paired passes use the existing DATE and TIMER observers.
+The setup observer records decoder operations before the first DATE.
+Only complete captures with matching clean and observed outputs
+were retained. Slow runs used a disposable 150-second watchdog
+and 160-second outer timeout. Retry incomplete captures in a new
+directory with `--case`, keeping the complete pair together.
+
+```sh
+scratch=$(mktemp -d)
+python3 scripts/recover_timer_arithmetic.py "$scratch/raw" --frida-module "$FRIDA_MODULE"
+python3 scripts/recover_timer_arithmetic.py "$scratch/timer_arithmetic.json.gz" --pack "$scratch/raw"
+python3 scripts/test_recover_port_callbacks.py
+go test ./internal/qbmaint -run 'November(Timer|ForecastScan|Guest)'
+```
+
+### Clock costs and threshold scans
+
+The earlier TIMER traces expose four opcode 13 sites and the first
+opcode 25 site before the commodity loop. The fifth offset plus a fixed
+187 cycles gives the clock contribution to the first refund. The
+research predictor now calculates those offsets from PIT hundredths
+and the saved production minute. Before midnight the variable work
+includes normalizing hundredths, rounding seconds and minutes and
+an exact division shortcut. After midnight the subtraction cost
+depends on the exponent gap, discarded bits and renormalization.
+Zero follows a shorter path. A DATE read before midnight followed by
+a zero TIMER saves 28 cycles by the third site and another ten by the
+fifth. These are inferred branch costs fitted to observed instruction
+offsets. This study covers advances through 30 ticks. The next study adds slower launches.
+
+Repeat the original threshold layouts at 10000, 11010 and 14750
+cycles/ms with the original 60-character mount length. Each layout
+starts at the nearest SINGLE stock to the opening promotion threshold
+or one representable step below or above it. The paired DATE and
+TIMER decoder passes each require clean DOS file and log equality.
+The compact fixture retains positions and six file hashes for comparison
+with the original IRQ archive, plus the normalized costs, twelve refund
+offsets and comparison starts and widths for 8,991 TIMER paths. Clock
+prefix comparisons skip first-port initialization and IRQ-interrupted
+prefixes only. The 8,847 remaining prefixes cover all 31 ordinary
+states and the split read at call 4947 in 11010-above.
+
+The first successful rate increase costs 108 extra cycles once per
+scan. It can occur at different ports and commodity slots. The wide
+stock divided by ten determines both the increase and how far the
+comparison proceeds. An equal leading byte can expose one, two or
+three charged iterations. Of 45,041 charged comparisons, 810 consume
+two iterations and 141 consume three. Five two-iteration comparisons
+overrun a grant. Three exceed it by one cycle and two by two cycles,
+before the failed final check. The packer verifies these exits. The
+scheduler finishes the comparison before dispatching the next event.
+Existing single-iteration fixtures
+retain their original format and checks.
+
+With the same setup template and call shapes as the preceding study,
+the nine additional scans match all 60,804 positions at calls 122–6877.
+That brings the total to 844,500 positions in 125 distinct scans. The
+last DATE and TIMER are covered in the following study. This qualification
+does not expand the public inventory estimator or playable maintenance.
+
+Repeat on the pinned host with the existing Frida module. The recorded
+runs used the longer disposable watchdog described above. Use an empty
+directory for each attempt and retain complete pairs only.
+
+```sh
+scratch=$(mktemp -d)
+python3 scripts/recover_threshold_paths.py "$scratch/raw" --frida-module "$FRIDA_MODULE"
+python3 scripts/recover_threshold_paths.py "$scratch/threshold_paths.json.gz" --pack "$scratch/raw"
+python3 scripts/test_recover_port_callbacks.py
+go test ./internal/qbmaint -run 'November(Threshold|Timer|ForecastScan|Guest)'
+```
+
+### Final port and later clocks
+
+Continue the scheduler from the last read at DOS call 6877. Apply
+the 137-byte transfer debit and read delay, then the 106-cycle read
+path and the final DATE path. The four new paired decoder passes
+confirm 3,347 foreground cycles for DATE with comparison offsets
+2,700, 2,842 and 2,884. The forecast ends at TIMER entry, call 6879.
+It uses the same fixed call shapes and measured setup template as
+the earlier study. Neither final position is an input.
+
+All 125 archived cases and four slower controls match at all 871,782
+positions from call 122 onward. Feeding the predicted clocks into
+port production and applying the hiring tax reproduces each complete
+137,000-byte DOS port block. Each slower launch also retains the
+last record for a direct 137-byte comparison.
+
+| Cycles/ms | Inventory | Last PIT advance | Final DATE to TIMER cycles | Later uninterrupted prefixes |
+| ---: | --- | ---: | ---: | ---: |
+| 8000 | Base | 37 | 3361 | 171 |
+| 8500 | Empty | 33 | 3360 | 66 |
+| 9000 | Base | 33 | 3358 | 80 |
+| 9500 | Mixed | 30 | 3358 | 0 |
+
+At 9000 the previous arithmetic model first missed four cycles at
+advance 32. The magnitude of the elapsed fraction of a day drops
+one binary exponent. The inferred cost adds one cycle to division
+and three to alignment for addition. The same rule matches the
+8000 and 8500 runs. The 317 uninterrupted prefixes check five
+intermediate offsets across advances 31–37. All 3,996 complete
+TIMER-to-seek paths are checked including those interrupted by IRQ0.
+
+The slower launches use a 60-character mount. This stage admitted four
+rate/layout combinations below 10000. The 8000 scan
+takes just over two seconds from PIC origin. Its private safety
+limit is 2100 ms. Public timing interfaces and the separate queue
+replay retain their original range. The two decoder runs each
+match their clean partner’s files and logs. A third clean run
+provides the port block digest and last record, with all six file
+hashes matched across passes. This checks DOS repeatability and Go
+port output. It does not establish a full six-file Go forecast,
+work after the last TIMER, arbitrary launch times or tick 38.
+
+Repeat with the pinned host and Frida module. Captures used the
+longer disposable watchdog described above.
+
+```sh
+scratch=$(mktemp -d)
+python3 scripts/recover_late_clocks.py "$scratch/raw" --frida-module "$FRIDA_MODULE"
+python3 scripts/recover_late_clocks.py "$scratch/late_clocks.json.gz" --pack "$scratch/raw"
+python3 scripts/test_recover_port_callbacks.py
+go test ./internal/qbmaint -run 'November(LateClock|ForecastScan|Guest)'
+```
+
+### Startup loops and clocks through tick 44
+
+Five more November 6 launches start at 23:59:59 with a 60-byte mount.
+The extra runs use 6750 Base and Empty, 7000 Base, 7200 Mixed and
+7500 Base. The last acquisition, 6750 Base, tests the model at
+advance 44. Each of the five reproduces all 6,758 DOS call positions
+from the first TIMER to the last, all 999 TIMER-to-seek paths, the
+last 137 bytes and the complete 137,000-byte post-tax port block.
+Together with the earlier controls that makes 134 scans and 905,572
+positions. The input is still the November call sequence, selected
+inventory and residual setup costs. The calculation never takes the
+target scan's observed positions or output block as inputs.
+
+* **Clock.** Advances 38–44 reach 1.04–1.37 seconds after midnight.
+  The integer component adds 54 cycles before the second copy.
+  The next interval depends on the shift to align the fractional
+  hundredths, rounding, and a five-cycle carry at 128 hundredths.
+  Subtraction can lose two exponent levels. The short multiply tests
+  the product's low word, including a case where neither factor has
+  a zero low word. The first five operation offsets are checked on
+  uninterrupted late paths. IRQ paths still count in the full test.
+* **Loader.** Reuse the three pending end-of-frame events. The
+  observed 32,760 and 12,520 repeat counts at calls 97 and 102
+  locate the two long copies. From call 102 onward each exhausted
+  intra-tick grant adds a failed check. The 7000 case loses three
+  cycles in call 102. At 7200 they fall in 102, 105 and 120. At
+  7500 only 102 loses a cycle, and both 6750 cases lose one in 120.
+  The model predicts the aggregate before and after entry to 120.
+  It still uses a measured cost to reach 102.
+* **Setup.** For calls 122–883, repeated file operations, two
+  127-seek loops, seven record updates, 48 reads and cursor blocks
+  supply 698 of 762 foreground intervals. Check their functions,
+  byte counts and costs against eight existing captures. Cursor I/O,
+  interrupts and missed refunds are separate. Loop bounds, special
+  exits and body costs are specific to this program and input.
+  The other 64 charges still come from 14750/60 Empty.
+* **Heap.** Reuse the five spans and count the opening free extents
+  in the launch headers, including temporary strings on reuse.
+  Charge six allocations before TIMER, twelve through the successive
+  refunds and one after the read. Splitting leaves a new free block.
+  An exact fit saves four cycles. Crossing spans costs eight cycles
+  per extra joined block plus a measured transition cost. A six-byte
+  request can skip the four-byte span entirely. For the DATE path
+  that fits it exactly only the combined transition cost is fitted.
+  This predicts the five exceptional DATE prefixes, three read
+  changes and TIMER adjustments without testing their port numbers.
+  It does not simulate arbitrary BASIC heaps.
+* **Writes.** The first repeated copy follows the bit width of the
+  current ordinal, with four more cycles before a width change.
+  The suffix follows the next ordinal's width. The width baselines
+  and first and last write adjustments are empirical.
+
+A separate 14750/60 Empty observation checks 45 intervals against
+normal-core guest instruction addresses. All 6,880 DOS counters and
+six file hashes match the existing resume run. The compact fixture
+counts dispatches and complete eight-instruction sequences from
+BRUN30 9f47 through 9f55. The DATE interval at 235 has 37,846
+dispatches and 4,305 loop iterations. TIMER at 469, 703 and 937 has
+4,305, 4,305 and 4,304 iterations respectively. The short walks
+also match, including 46 joins across two transitions at 935.
+The two regular setup seek paths take 45 dispatches each and their
+exit takes 49. A dispatch count can differ from charged cycles.
+The sampled writes have 104 more cycles than dispatches except for
+the final write, which has 105. The observer verifies counts, not
+the cause of every fitted difference. Exploratory timeouts and
+missing or incomplete trace flushes are excluded.
+
+Each of the DATE, TIMER and loader passes agrees with an independent
+clean DOS run on logs and all six files. A separate clean run supplies
+the final record and port hash. The packer compares the loader's
+call sequence and counters with the DATE pass before reduction.
+These are DOS repeatability checks. Go output comparison covers the
+port block only. The slow cases are private, with a 2500 ms guard
+below 8000. Public timing estimates, exact maintenance replay,
+gameplay and saves retain their existing bounds.
+
+Repeat on the same pinned arm64 host. As above, slow observations
+used disposable copies of the controller and capture wrapper with
+150 s and 160 s deadlines. Keep the original scripts unchanged.
+The controller's default and upper bound are both 30000 ms.
+
+```sh
+scratch=$(mktemp -d)
+sed 's/30000/150000/g' scripts/capture_maintenance_clock_neutral.mjs > "$scratch/controller.mjs"
+sed -e "s|SCRIPTS / 'capture_maintenance_clock_neutral.mjs'|Path('$scratch/controller.mjs')|" \
+    -e 's/timeout=40, stdout=subprocess.DEVNULL/timeout=160/' \
+    scripts/recover_november_costs.py > "$scratch/recover_november_costs.py"
+PYTHONPATH="$scratch:$PWD/scripts" python3 -m recover_extended_clocks "$scratch/raw" --frida-module "$FRIDA_MODULE"
+python3 scripts/recover_extended_clocks.py "$scratch/extended_clocks.json.gz" --pack "$scratch/raw"
+PYTHONPATH="$scratch:$PWD/scripts" python3 -m recover_port_pc "$scratch/pc.json" --frida-module "$FRIDA_MODULE"
+python3 scripts/recover_port_pc.py "$scratch/port_pc.json.gz" --pack "$scratch/pc.json"
+python3 scripts/test_recover_port_callbacks.py
+go test ./internal/qbmaint -run November
+```
+
+### November instruction costs
+
+Two fresh DOS runs revisit 14750/60 Empty and 13311/54 Quarter.
+They reuse the existing worlds and resume baselines, so the total
+remains 134 scans. Each observed run matches its clean partner on
+logs and six files, and its earlier capture on six hashes and all
+6,880 DOS entries. The new observer records normal-core instruction
+addresses, string operations and CX before and after execution.
+It excludes IRQ0 service. The loader also records individual
+dispatch budgets for calls 97, 102, 120 and 121.
+
+**Setup.** Across both runs, the same 206 loader and setup paths
+have identical ordered dispatch addresses and string lengths after
+joining restarts. A move can exhaust one grant and resume at the
+same instruction in another. Count that site once and add its CX
+iterations minus one. A zero-length REP refunds its dispatch.
+The portable fixture groups addresses by visit count. Go multiplies
+visits by the number of sites and adds the string adjustments for
+the remaining 64 setup intervals. All 762 charges agree with the
+eight earlier decoder controls. The old per-interval totals are
+checks only. The 64 branches still require an observed instruction
+profile and the fixed call sequence. This does not predict control
+flow for a changed startup program or different files.
+
+**Loader.** Calls 25–101 include 71 four-byte reads. The first,
+seventh and last differ from 26 dispatches by +2, +1 and −3.
+At call 97, 782 normalized dispatches include a 32,760-iteration
+clear. Individual budgets show refunds at guest addresses A521
+and A5F1 and one missed check during the clear. At call 102 the
+12,520-iteration copy is part of 383 normalized dispatches, with
+another refund at 90776. The packer verifies the three corrections,
+display charges and palette writes. The two loader subtotals match
+the previous 36,905 and 14,022 before variable I/O and later grant
+boundaries. Fixed service path lengths remain observation-derived.
+
+**Writes.** Twenty writes per run cover the initial write, binary
+width boundaries and final pair. The alignment routine at guest
+9B5C3 takes a three-instruction loop per bit below six. From six
+on it handles a byte and corrects the remaining distance with
+four instructions per bit below eight or three above eight.
+The incoming gap is the current bit width minus one and the
+outgoing gap is twelve minus the next width. The two fixed parts
+outside alignment take 275 and 612 dispatches on ordinary paths.
+The three copy sites are separated by 474 and 471 charged cycles.
+At write 999 a second byte comparison adds a cycle before the
+first copy. Both runs reproduce the same charged offsets even
+where a repeated instruction restarts.
+
+**Allocator.** The packer isolates each allocation from BRUN30
+9EB2 to 9EDD in 17 exceptional intervals. The ordinary split has
+27 dispatches and an exact fit has 23. A single live descriptor
+on a slow transition gives 63 before the eight-instruction joins.
+A short free tail adds 17 and a second descriptor adds nine.
+The span ending at 976A can be consumed or skipped. DATE at 235
+takes 59 dispatches for the exact fit there and then 65 plus
+4,305 joins on entering the last span. Previously only their
+combined cost was checked. The other three long walks skip
+that span and take 104 dispatches before joins. These branches
+apply to the five observed spans only.
+
+Repeat using the same pinned host and disposable watchdog setup
+from the preceding section. Use an empty output directory.
+
+```sh
+PYTHONPATH="$scratch:$PWD/scripts" python3 -m recover_guest_paths "$scratch/paths" --frida-module "$FRIDA_MODULE"
+python3 scripts/recover_guest_paths.py "$scratch/guest_paths.json.gz" --pack "$scratch/paths"
+python3 scripts/test_recover_port_callbacks.py
+go test ./internal/qbmaint -run November
+```
+
+### Changed startup files and slower clocks
+
+These are two separate November 6 experiments at 23:59:59 with a
+60-byte mount path. Each observer pass matched its clean DOS log
+and all six output files. The Go forecast uses the old call template,
+instruction profile and before files. The new positions, heap cursors
+and output hashes are test oracles only. Go checks the post-tax
+137,000-byte port block and the final 137-byte record. This does
+not predict all six output files for changed worlds.
+
+**Input changes at 14750 cycles/ms.** Start with the two 86-byte
+records in Base YTRMSG.DAT. Append one through six exact copies of
+the first. Each extra record repeats seek, read, seek and write
+(calls 355–358) and adds three six-byte free blocks before the
+last two persistent strings. The first DATE cursor moves from
+0x9780 by 18 bytes per copy while the end stays at 0xFC56.
+The packer compares the complete opening header list to the old
+launch with those insertions and a shorter terminal free block.
+Go checks every setup function and foreground cost, all 1,000 DATE
+and TIMER cursors and the 999 following seek cursors. Starting at
+call 122, each run compares 6,758 positions plus four per extra record.
+The loop shape and allocation shift follow the count. Small read,
+write and exit cost adjustments remain fitted to these counts.
+
+Two independent controls replace the first Dummy in YTNAME.DAT with
+12 As or insert 200 Xs and CRLF immediately before YTNEWS.DAT EOF.
+Both retain the original setup and heap. Bytes after EOF, arbitrary
+messages and combinations of edits are excluded. The private selector
+checks the other files and rejects unknown variants.
+
+**Unmodified Base at slower rates.** The 6500, 6250 and 6000 runs
+reach PIT advances 46, 48 and 50 respectively. Each checks all
+6,758 positions from the first TIMER, the loader, TIMER arithmetic
+and later comparison sites. At 6500 the call-97 clear has no failed
+check with budget remaining in the tick. That one-cycle correction
+is specific to this rate. The loader now runs each display gap
+through the scheduler and clips writes to the available grant.
+The last five advances use calibrated normalization corrections.
+The private guard below 6750 is 2800 ms. Public admission is unchanged.
+
+At 6500 the interval totals alone cannot order IRQ0 relative to two
+comparisons and one refund. A separate pass measures 40, 21 and 34
+failed checks before IRQ0 at calls 3519, 4437 and 4569. Compare the
+interrupt counters and all DOS positions before subtracting service.
+The first comparison and refund follow the interrupt. The second
+comparison precedes it. Missing or inconsistent observations fail
+verification.
+
+Repeat using the pinned host and disposable 150/160-second watchdog
+setup in the tick 44 section. Use fresh output directories.
+
+```sh
+PYTHONPATH="$scratch:$PWD/scripts" python3 -m recover_input_paths "$scratch/inputs" --frida-module "$FRIDA_MODULE"
+python3 scripts/recover_input_paths.py "$scratch/input_paths.json.gz" --pack "$scratch/inputs"
+PYTHONPATH="$scratch:$PWD/scripts" python3 -m recover_slower_clocks "$scratch/slower" --frida-module "$FRIDA_MODULE"
+python3 scripts/recover_slower_clocks.py "$scratch/slower_clocks.json.gz" --pack "$scratch/slower"
+python3 scripts/test_recover_port_callbacks.py
+go test ./internal/qbmaint -run November
+```
+
+### Message contents and loader deadlines
+
+The November 6 launch still uses 23:59:59 and a 60-byte mount path.
+Every instrumented run agrees with a separate clean DOS launch on
+logs and all six files. Go predicts 128,634 handler positions from
+the first TIMER across 19 scans, the DATE/TIMER and seek heap
+cursors and each post-tax port block. Six additional runs test
+loader timing only. None change the public clock or save format.
+
+| Cycles/ms | Records and 72-byte text | Purpose |
+| --- | --- | --- |
+| 14750 | Original 2–8, blank and filled 2, 5, 8 | Count versus content |
+| 7000 | Original 3 | One extra allocation group |
+| 6750 | Filled 8 | Six extra groups |
+| 6500 | Filled 5 | Three extra groups |
+| 6250 | Blank 8 | Six extra groups |
+| 6000 | Blank 5 and original 2 | Expanded heap and late clock paths |
+
+**Content.** Keep the 12-byte header and trailing word of each
+86-byte YTRMSG.DAT record. Fill each body with spaces or use a
+different repeated letter per record starting at A. At 14750 the
+only changed output is YTRMSG.DAT. The packer checks all 13 scans
+against the prior input controls, using the timing-equivalent name
+control for two records. It compares normalized dispatch sequences
+and string iteration counts across contents and rates for each
+count. All 422 message intervals agree with the Go work estimates.
+
+**Message costs.** The 349 conversion takes a byte shortcut below
+256 bytes. Otherwise the loop at 9B0D7 costs seven dispatches per
+bit needed to reach 16 bits. At 350 division by 86 takes four more
+dispatches when the normalized file length is less than the normalized
+record size. The shift at 9B164 then takes six instructions instead
+of two at 9B172. For later reads and writes the ordinal conversion
+at 92121 costs three dispatches per shift to 24 bits. Adding one
+uses the alignment loop at 9B5F6 and four extra instructions at
+9B60E on a width increase. The penultimate write compares an extra
+byte. The last write omits conversion of the next ordinal. Fixed
+path lengths still come from the shared profile and observed traces.
+
+**Clock costs.** At 6000 the new observer counts guest dispatches
+between the first four op-13 sites for advances 40–50. Exact division
+by 60 skips a dispatch at 9B764. When the centisecond field and 100
+have equal width the alignment path at 9B590 is bypassed, saving nine
+fixed instructions beyond the shift cost. Each further exponent drop
+in the subtraction adds a normalization pass at 9B651, four net
+dispatches. These replace the five late adjustments. The largest
+qualified advance remains 50.
+
+**Loader.** Handler 209DC4 first appears between calls 1 and 2.
+Its measured deadline agrees with adding five milliseconds at
+shell position plus 13 cycles, then rolling the relative binary64
+time down to the target tick before truncation. A deadline inside
+the four-byte read debit adds no failed decoder check. A deadline
+inside foreground work adds one. The latter can occur in a short
+read or the long clear. This explains why the 6500 run lost no
+cycle at 97. The first three probes distinguished the cases.
+The last three were predicted before capture.
+
+| Cycles/ms | Call with failed check before 102 | Call 102 position |
+| --- | --- | --- |
+| 6450 | 97 | 108304 |
+| 6475 | none | 108578 |
+| 6525 | 91 | 109129 |
+| 6465 | 97 | 108469 |
+| 6490 | none | 108743 |
+| 6510 | 92 | 108964 |
+
+The loader controls also check the first TIMER. They do not admit
+six more complete scans. The tests exclude other payloads, metadata,
+rate combinations and text-file combinations. Go has not reproduced
+all six output files for these variants.
+
+Repeat with the pinned host and the disposable watchdog setup from
+the tick 44 section. A failed observer run produces no case file.
+Retry just that key with `--case` before packing the complete set.
+
+```sh
+PYTHONPATH="$scratch:$PWD/scripts" python3 -m recover_message_paths "$scratch/messages" --frida-module "$FRIDA_MODULE"
+python3 scripts/recover_message_paths.py "$scratch/message_paths.json.gz" --pack "$scratch/messages"
+python3 scripts/test_recover_port_callbacks.py
+go test ./internal/qbmaint -run November
+```
+
+### Radio retention and mount timing
+
+The 21 November Base controls reuse the original six inputs and vary
+only YTRMSG.DAT or the ASCII mount length at each rate. Every observed
+launch agrees with its clean DOS run on six output files and logs.
+Six additional instruction traces check the shorter message paths.
+A separate decoder trace checks the short-mount cursor boundary.
+The portable fixture pins input and output mail, six output hashes,
+handler positions, heap addresses, message work and post-tax port data.
+
+At 14750 cycles/ms and 60 bytes, the 14 variants include an empty file,
+either original record alone, the first alone marked read, either or
+both marked read in the pair, exchanged addresses, separate sender and
+recipient changes, nonzero trailing words, two nonzero flag variants
+(including a negative value) and a zero exponent with nonzero low bytes.
+A zero MBF exponent discards the row. DOS rewrites the first 84 bytes of
+each survivor in order and clears the final two bytes. Each input needs
+a seek/read pair. Each survivor needs a seek/write pair. An empty file
+omits eight calls, a single discarded row omits six and a single retained
+row omits four relative to two retained rows. The first retained row
+takes a distinct setup path if the first input was discarded.
+
+Heap placement follows survivors. Each missing survivor removes three
+size-5 tags and restores 18 bytes to the free span. The three retained
+counts give three distinct port blocks despite identical final TIMER
+positions. Go checks every recorded heap site, 11 boot checkpoints,
+all 6750–6758 handler positions from the first TIMER, the final record
+and the complete post-tax port block. The message costs are measured
+dispatch and repeat counts. The timing forecast uses the existing
+shared setup profile and the before files, without the target positions.
+
+| Cycles/ms | Mount bytes | Seek 25 | Copy 102 | First TIMER | Last TIMER |
+| --- | --- | --- | --- | --- | --- |
+| 6000 | 36, 67 | 66023 | 103283 | 118488 | 16654392 |
+| 6500 | 36, 55 | 65023 | 102354 | 117665 | 16639586 |
+| 6500 | 56, 67 | 71523 | 108853 | 124164 | 16646085 |
+| 14750 | 67 | 147523 | 185422 | 201183 | 16787691 |
+
+At 6500 the 55-to-56-byte change moves the seek one tick later.
+The copy and both TIMER endpoints move by 6499 cycles. At 55 bytes,
+call 696 enters with 144 cycles and one left outside the grant. After
+the clipped cursor write, a one-cycle restart runs before rollover.
+Counting the failed check first predicted call 697 one cycle late.
+The same correction matches the 36-byte launch.
+
+These controls qualify only the listed combinations. They do not cover
+new mail or deletion during this scan, arbitrary files, or a complete
+Go replay of all six outputs. Use the pinned host, the disposable
+watchdog from the tick 44 section and an empty output directory.
+
+```sh
+PYTHONPATH="$scratch:$PWD/scripts" python3 -m recover_retention "$scratch/retained" --frida-module "$FRIDA_MODULE"
+python3 scripts/recover_retention.py "$scratch/retention.json.gz" --pack "$scratch/retained"
+python3 scripts/test_recover_port_callbacks.py
+go test ./internal/qbmaint -run NovemberRetention
+```
+
+### Mixed retention and deleted players
+
+The mixed controls reuse the Base message templates and existing
+November launch observers. A 1 denotes a retained row, a 0 an already
+read row, in file order. At 14750 cycles/ms and 60 mount bytes the
+patterns are `10101`, `01010`, `10001`, `00000` and `01100101`.
+At 6500 cycles/ms the paired mounts give these final port TIMER positions.
+
+| Mask | Retained | 55 bytes | 56 bytes | Difference |
+| --- | --- | --- | --- | --- |
+| `11111` | 5 | 16646085 | 16652586 | 6501 |
+| `10101` | 3 | 16642807 | 16649325 | 6518 |
+| `01010` | 2 | 16642807 | 16649325 | 6518 |
+| `01100101` | 4 | 16649325 | 16655852 | 6527 |
+
+The first TIMER moves from 117665 to 124164 in each pair. The
+6499-cycle startup difference alone cannot predict the last TIMER.
+The private forecast uses the input ordinal for the next read and
+the survivor ordinal for the output seek. A discarded read after
+the first row follows the corresponding write cost plus 31 cycles
+and omits both output calls. The first survivor after a discard
+uses the previously measured 1354-cycle path. These rules are inferred from the measured controls.
+The additional radio timing holdouts below test these rules.
+
+Each clean DOS run agrees with its instrumented run on six files
+and logs. Go checks the radio bytes, message costs and refund sites,
+11 boot positions, all 6760–6774 positions from the first TIMER,
+the heap addresses, last record and entire post-tax port block.
+Other rate, mount and file combinations remain outside this matrix.
+
+The deletion control separately reuses the day-310 input from
+`lifecycle_delete` with five distinguishable messages. It uses the
+original lifecycle recipe at 00:00:02 and 2000000 cycles/ms on
+November 6 and 7, with two unmodified DOS runs per day. The late
+November port observer did not produce a complete trace for this
+world and supplies no timing evidence for deletion.
+
+| Input | Day 310 | Day 311 |
+| --- | --- | --- |
+| A to deleted slot 2 | Marked read | Removed |
+| B from slot 2 | Marked read | Removed |
+| C already read | Removed | Absent |
+| D between survivors | Kept | Kept |
+| E both addresses slot 2 | Marked read | Removed |
+
+Only YTRMSG.DAT differs from the original day-310 outputs. This first
+fixture retains six output hashes on day 310 and radio bytes on day 311.
+The following section extends the same input to two complete days.
+Use the same pinned observer and disposable watchdog as above in an
+empty output directory.
+
+```sh
+PYTHONPATH="$scratch:$PWD/scripts" python3 -m recover_mixed_radio "$scratch/mixed" --frida-module "$FRIDA_MODULE"
+python3 scripts/recover_mixed_radio.py "$scratch/mixed_radio.json.gz" --pack "$scratch/mixed"
+python3 scripts/test_recover_port_callbacks.py
+go test ./internal/qbmaint -run 'NovemberRetention|Active|Player'
+```
+
+### Deletion and cloak expiry
+
+`ReplayDeletionChain` accepts nine starting fingerprints. The first
+three controls start on day 310 with Q eligible for deletion.
+The baseline reuses the five messages above. The other two cases set
+only R’s cloak at offset 125 in record 3 to an MBF SINGLE representing
+0.01 or 0.05. Each day starts at 00:00:02 on November 6 or 7, 2026,
+at 2,000,000 cycles/ms. Go takes all six files it produced on day 310
+as the sole input for day 311. Each day compares YTDATA.DAT, YTNAME.DAT,
+YTNEWS.DAT, YTYNEWS.DAT, YTRMSG.DAT and YTSCORE.ASC byte for byte.
+
+| Starting cloak | Day 310 messages | Day 311 messages | Cloak bytes after expiry |
+| --- | --- | --- | --- |
+| Unchanged | A, B, D, E | D | No expiry |
+| 0.01 | A, B, D, E, notice | D, notice | `00 00 cc 00` |
+| 0.05 | A, B, D, E, notice | D, notice | `00 00 60 00` |
+
+In both expiry cases Q’s deletion line precedes R’s expiry line and
+the Xannor report. The private notice has flag 1, recipient 3 and
+sender −2. It carries the November 6 timestamp and a space-padded
+72-byte body. Day 311 drops the three newly marked messages, preserves
+D and the notice in order, and copies the previous newspaper to
+YTYNEWS.DAT. The zero exponent prevents a second expiry notice even
+though the stored mantissa differs between cases.
+
+Each control repeats the unmodified DOS run before measuring individual
+helper calls in disposable copies. Ordinals are one-based within each
+family. The first late reading changes from 1.97 to 2.03 seconds.
+
+| Day | Calls at 7900 | First late | Calls at 7946 | First late |
+| --- | --- | --- | --- | --- |
+| 310 | 44 | 30 | 1 | 1 |
+| 311 | 42 | 29 | 9 | 5 |
+
+The replay uses measured clock transitions. Tests check the caller,
+timer and incoming RNG state at every helper and a stop beyond the
+last call in each family. The day-311 Mercenary phase consumes the
+final two calls at 7900. The five additional controls below
+use the same six-file and helper checks. They add ten days, 60 output
+files and 515 helper calls. The replay consumes only the initial files.
+
+#### Same-player precedence and generated mail
+
+* **short and long** move the expiry condition to Q, keeping R unchanged.
+  Q last played on day 296. On day 310 expiry takes precedence over
+  deletion at both 0.01 and 0.05. DOS leaves `00 00 cc 00` and
+  `00 00 00 00` respectively. The second residue differs from R’s
+  and is specific to this control. A, B, D, E and Q’s expiry notice
+  are unread. On day 311 DOS deletes Q and marks all except D,
+  retaining the five bodies in order. The day-312 continuation is described below.
+* **pair and jackpot** reuse the November combat worlds with an inactive
+  S in slot 4, last played on day 295. The original mail references
+  to Q now address S. Day 309 deletes S and marks A, B and E.
+  Two combat notices follow D and E in the pair case and seventeen
+  in the fleet case. Q dies in the pair case and survives in the fleet
+  case. Day 310 keeps D followed by all new notices. The jackpot
+  input with these changes produces no award.
+* **lottery** uses the October blocked-HQ world with P51 marked dead
+  and last played on day 284. On day 298 DOS deletes P51 and awards
+  P6 a planet in sector 1817. The sole message is the award notice.
+  Day 299 retains it byte for byte and updates the awarded planet.
+  The combined award control below uses a different world.
+
+November runs use 00:00:02 at 2,000,000 cycles/ms. The table gives the
+first helper at 2.03 seconds on each successive day. A dash means the
+family never advanced from 1.97 seconds.
+
+| Control | Days | 7900 | 7946 |
+| --- | --- | --- | --- |
+| short, long | 310, 311 | 34, 27 | –, 4 |
+| pair | 309, 310 | 25, 42 | 2, – |
+| jackpot | 309, 310 | 31, 37 | –, 18 |
+
+October 25 starts at midnight at 200,000 cycles/ms. The port timestamp
+advances at records 3339 and 4009 to 0.05 and 0.10 seconds respectively.
+Both helper families start at 0.10. Family 7900 advances to 0.16 at
+call 29 and 0.21 at call 41. Family 7946 advances to 0.16 at call 14.
+October 26 starts at 00:00:02 at 2,000,000 cycles/ms with helper readings
+of 1.97 throughout. These are measured schedules. No playable save or
+CLI changes.
+
+Reproduce in a new folder with the existing pinned DOSBox Staging host.
+Use `--case base`, `--case short` or `--case long` for one chain.
+The Go test pins each compressed archive and checks the original mixed
+control independently.
+
+```sh
+python3 scripts/recover_deletion_chain.py "$scratch/deletion"
+for name in base short long; do
+  cmp "$scratch/deletion/deletion_$name.json.gz" "internal/qbmaint/testdata/deletion_$name.json.gz"
+done
+python3 scripts/recover_deletion_events.py "$scratch/events"
+for name in short long pair jackpot lottery; do
+  cmp "$scratch/events/events_$name.json.gz" "internal/qbmaint/testdata/events_$name.json.gz"
+done
+go test ./internal/qbmaint -run 'TestDeletion(Chain|Events)DOS'
+```
+
+#### Deferred purge and simultaneous award
+
+Both same-player chains continue directly from Go’s six day-311 files.
+On November 8 DOS removes A, B, E and the generated expiry notice,
+leaving only D. In sector 712 a force of 97,128 Mercenaries loses 93
+to a mine. The surviving 97,035 fight 16 Xannor farther along the
+route. This survival path is restricted to the measured active world.
+
+For the November 5 combined run, reuse the fleet deletion world,
+set Q’s fighters to 1,000 and copy R into slot 44 with the name T.
+DOS deletes S, kills Q during revenge and awards T planet slot 19
+in sector 1957. Four incoming records precede eight combat messages
+to Q and the award notice to T. On day 310 only D and the nine new
+messages remain, in order. The awarded planet remains linked to
+sector 1957 and owned by T.
+
+| Control | Day | 7900 calls | First late | 7946 calls | First late |
+| --- | --- | --- | --- | --- | --- |
+| short and long, each | 312 | 46 | 34 | 12 | 9 |
+| Combined | 309 | 335 | 95 | 3 | 2 |
+| Combined | 310 | 45 | 41 | 11 | – |
+
+Launch at 00:00:02 with 2,000,000 cycles/ms throughout. The observed
+transition is from 1.97 to 2.03 seconds. Several candidate transitions
+produce the same six files on day 309. The individual helper stops
+identify call 95. Tests check all 510 calls and 24 output files across
+the four days. The two purge fixtures start from pinned DOS observations
+for acquisition only. The Go tests replay from day 310 without feeding
+in any subsequent observations.
+
+```sh
+python3 scripts/recover_deletion_followup.py "$scratch/followup"
+for name in purge_short purge_long award_309 award_310; do
+  cmp "$scratch/followup/$name.json.gz" "internal/qbmaint/testdata/$name.json.gz"
+done
+go test ./internal/qbmaint -run TestDeletion
+```
+
+### Radio timing holdouts
+
+The November base launch at 14,750 cycles/ms and 60 mount bytes now
+validates the two original templates and copies of the first. Only
+the four-byte flags may vary between canonical read and unread values.
+The model uses the input ordinal to cost each read and the retained
+ordinal for the next output operation. The number retained selects the
+heap layout. The 55/56-byte mount controls retain their existing limits.
+
+The Go shape test exercises all 504 masks of length three through eight
+and checks survivor bytes and the predicted number of calls. Eight
+new paired clean and observed DOS runs test exact timing independently
+using `001`, `1100`, `00100`, `110011`, `0101010`, `11100001`,
+`00000000` and `00000001`. Compare all positions from the first TIMER
+through the last port, message costs and refunds, heap sites, radio
+bytes and the complete port block. This remains a forecast for the
+base world. It does not predict the post-combat clock schedule or
+replace measured startup costs.
+
+```sh
+python3 scripts/recover_radio_forecast.py "$scratch/masks" --frida-module "$FRIDA_MODULE"
+python3 scripts/recover_radio_forecast.py "$scratch/radio_forecast.json.gz" --pack "$scratch/masks"
+go test ./internal/qbmaint -run TestNovemberRetention
+```
+
 ### Day 311 and paired outbreaks
 
 `ReplayCivilChain` takes the same day-310 inputs as `ReplayCivilMaintenance`.

@@ -631,8 +631,94 @@ Rate and path length alone reproduce 117 tested launch combinations.
 Given handler positions, one initial snapshot per run reproduces all 15,976
 subsequent queue and scanline observations. The unseeded model matches
 23,976 resumed budgets and splits but differs on 28 draw timestamps.
-Next, trace pre-scan dispatch rounding, derive the first transfer position
-and intervening guest costs, and test independent rate/path boundaries.
+The following replay resolves those differences.
+
+**[Guest costs and deferred draws](yt-maint/ACTIVE_CHAIN.md#guest-costs-and-deferred-draws).**
+Replaying pre-scan tick exhaustion resolves all 28 draw timestamps.
+From estimated startup and independent guest costs, all 54,048 call
+positions and 15,984 scan queues match across eight controls. The next study reduces the cost inputs.
+
+**[Transfer instruction paths and IRQ0](yt-maint/ACTIVE_CHAIN.md#transfer-instruction-paths-and-irq0).**
+The four intervals from write seek to DATE reproduce 323,676 positions
+and 423 IRQ entries from individual seek anchors.
+
+**[November clock paths and setup](yt-maint/ACTIVE_CHAIN.md#november-clock-paths-and-setup).**
+All 81,000 anchored DATE intervals match. Eight integrated runs share
+one setup template and omit all 6,755 elapsed core charges per run.
+The 13311/13312 Quarter pair shares all 999 normalized TIMER paths.
+
+**[November TIMER arithmetic](yt-maint/ACTIVE_CHAIN.md#november-timer-arithmetic).**
+The separate DATE and TIMER reads, MBF production and inventory
+branches reproduce 999 paths per scan across eight earlier and 16
+repeat decoder controls. Forecasts match 116 distinct archived scans
+through call 6877. Three setup paths now model missed refunds.
+
+**[Clock costs and threshold scans](yt-maint/ACTIVE_CHAIN.md#clock-costs-and-threshold-scans).**
+Arithmetic and branch costs reproduce the 31 observed PIT states and
+the split DATE/TIMER path. Nine paired DOS controls qualify the three
+adjacent inventory layouts through the last read, bringing the forecast
+to 125 scans.
+
+**[Final port and later clocks](yt-maint/ACTIVE_CHAIN.md#final-port-and-later-clocks).**
+All 129 forecasts at this stage reach the last TIMER and reproduce the complete
+post-tax port block. Four slower launches extend coverage through PIT
+advance 37.
+
+**[Startup loops and clocks through tick 44](yt-maint/ACTIVE_CHAIN.md#startup-loops-and-clocks-through-tick-44).**
+Five more DOS controls bring the total to 134. All match the last
+TIMER and port block. Repeated setup paths cover 698 intervals.
+Heap transitions locate exceptional DATE, TIMER and read work, and
+ordinal widths replace write ranges. A separate DOS trace confirms
+the loop counts in all four long walks.
+
+**[November instruction costs](yt-maint/ACTIVE_CHAIN.md#november-instruction-costs).**
+Two launches reproduce the remaining 64 setup charges from a
+shared execution profile. Loader dispatches, alignment loops and
+individual allocator transitions now have separate DOS checks.
+
+**[Changed startup files and slower clocks](yt-maint/ACTIVE_CHAIN.md#changed-startup-files-and-slower-clocks).**
+Six additional message counts select repeated calls and move the
+heap boundaries. Two text controls retain the original path. Separate
+Base runs at 6500, 6250 and 6000 cycles/ms reach advances 46, 48
+and 50. All 11 port blocks and predicted positions match DOS.
+
+**[Message contents and loader deadlines](yt-maint/ACTIVE_CHAIN.md#message-contents-and-loader-deadlines).**
+At fixed counts of two, five and eight, blank and filled messages
+match the original paths. Five slower expanded heaps qualify through
+the last port. Instruction counts explain the message adjustments
+and PIT advances 46–50. Loader callback placement replaces the
+6500 exception, with six additional checks near the transition.
+
+**[Radio retention and mount timing](yt-maint/ACTIVE_CHAIN.md#radio-retention-and-mount-timing).**
+Fourteen Base variants cover empty and single-record files, read flags,
+address changes and trailing words. Seven mount controls check the loader
+and full scan, including the 55/56-byte transition at 6500 cycles/ms.
+
+**[Mixed retention and deleted players](yt-maint/ACTIVE_CHAIN.md#mixed-retention-and-deleted-players).**
+Thirteen more scans cover mixed five- and eight-row files and four
+heap layouts across the 55/56-byte boundary. A separate deletion run
+qualifies both address directions against all six outputs on day 310
+and checks radio compression on day 311.
+
+**[Deletion and cloak expiry](yt-maint/ACTIVE_CHAIN.md#deletion-and-cloak-expiry).**
+The baseline and two survivor cloak-expiry variants now match all six
+files on days 310 and 311. Go feeds its own output into the second
+day. New expiry mail survives the removal of messages involving the
+deleted slot. Five further two-day controls establish expiry before
+deletion on the same slot, combat mail during another player’s
+deletion and a separate planet award during deletion. All 60 new
+file comparisons and 515 helper calls match. Two day-312 continuations now verify the
+purge and Mercenary mine survival. Another two-day control combines
+deletion, combat and a winning draw. The four additional days match
+24 files and 510 helper calls. [Radio timing holdouts](yt-maint/ACTIVE_CHAIN.md#radio-timing-holdouts)
+extend the standard November forecast to 504 template masks with
+eight new DOS checks. Next measure whether changes to the deletion
+world shift the player scan and pursuit helper clocks independently
+of mail compression. Predict those transitions before admitting
+unseen deletion schedules.
+Derive the shorter message paths independently of their measured
+instruction counts.
+The 64 original paths still use observed dispatch counts and string lengths.
 Keep exact replay gated on observations.
 
 **Remaining gates.** Real concurrent movement remains unobserved. Check

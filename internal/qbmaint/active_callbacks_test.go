@@ -15,11 +15,25 @@ import (
 )
 
 type callbackRun struct {
-	Heads     [][]string
-	Files     map[string]string
-	Positions []int64
-	Writes    [][]int64
-	Entries   []struct {
+	Following  string
+	Footprints map[int]instructionPath
+	Paths      []struct {
+		Cost       int64
+		IRQ, Spans []int64
+	}
+
+	Mail        string
+	InputMail   string `json:"input_mail"`
+	Ports, Last string
+	FinalDate   []int64 `json:"final_date"`
+	Sites       [][]int64
+	Missed      []int
+	Work        [][]int64
+	Heads       [][]string
+	Files       map[string]string
+	Positions   []int64
+	Writes      [][]int64
+	Entries     []struct {
 		Done, Lines     int
 		Interval, Frame string
 		Nodes           []struct {

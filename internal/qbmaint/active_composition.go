@@ -146,7 +146,7 @@ func ReplayPlayerLottery(before []byte, in LotterySchedule) (ActiveResult, error
 	}
 	s := activeStream{rng: qbrng.New(uint32(in.Low))}
 	result := ActiveResult{Players: players}
-	events, err := result.blockedHQ(before, &s, in)
+	events, err := result.blockedHQ(before, &s, in, 3)
 	if err != nil {
 		return ActiveResult{}, err
 	}
@@ -155,7 +155,7 @@ func ReplayPlayerLottery(before []byte, in LotterySchedule) (ActiveResult, error
 	if err != nil {
 		return ActiveResult{}, err
 	}
-	result.News = deletionNews(result.News, before, players)
+	result.News = playerMaintenanceNews(result.News, before, players)
 	result.News = append(result.News[:len(result.News)-1], result.LotteryNews...)
 	result.News = append(result.News, 26)
 	return result, nil
@@ -447,7 +447,7 @@ func (result *ActiveResult) encounterShips(before, p []byte, stream *activeStrea
 	return force
 }
 
-func (result *ActiveResult) blockedHQ(before []byte, s *activeStream, in LotterySchedule) ([]string, error) {
+func (result *ActiveResult) blockedHQ(before []byte, s *activeStream, in LotterySchedule, firstRemaining int) ([]string, error) {
 	hq := before[1164*RecordSize:]
 	for o := 41; o <= 61; o += 4 {
 		if hq[o+3] != 0 {
@@ -464,7 +464,7 @@ func (result *ActiveResult) blockedHQ(before []byte, s *activeStream, in Lottery
 	var events []string
 	for group := 2; group <= 20; group++ {
 		timer := in.Remaining
-		if group == 2 {
+		if group < firstRemaining {
 			timer = in.First
 		}
 		// Allocation takes four draws. Failed routes leave all physical force
@@ -499,16 +499,18 @@ func (result *ActiveResult) blockedHQ(before []byte, s *activeStream, in Lottery
 	return events, nil
 }
 
-func deletionNews(news, before, players []byte) []byte {
-	var deleted []string
+func playerMaintenanceNews(news, before, players []byte) []byte {
+	var lines []string
 	for i := 0; i < 50; i++ {
 		old := before[(i+1)*RecordSize:]
 		if old[88] != 0 && players[i*RecordSize+88] == 0 {
-			deleted = append(deleted, fmt.Sprintf(" *** %s deleted from game", slotName(old)))
+			lines = append(lines, fmt.Sprintf(" *** %s deleted from game", slotName(old)))
+		} else if cloakExpired(old, players[i*RecordSize:]) {
+			lines = append(lines, fmt.Sprintf(" *** Cloaking Device Energy Expired for %s!", slotName(old)))
 		}
 	}
-	if len(deleted) > 0 {
-		news = bytes.Replace(news, []byte("\r\n"), []byte("\r\n"+strings.Join(deleted, "\r\n")+"\r\n"), 1)
+	if len(lines) > 0 {
+		news = bytes.Replace(news, []byte("\r\n"), []byte("\r\n"+strings.Join(lines, "\r\n")+"\r\n"), 1)
 	}
 	return news
 }
