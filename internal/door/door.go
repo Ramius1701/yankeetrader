@@ -23,6 +23,7 @@ type inputKey struct {
 	k gd.Key
 }
 type GoDoors struct {
+	bright      bool
 	escaped     bool
 	commandMode bool
 	savedLine   string
@@ -58,7 +59,15 @@ func (g *GoDoors) Interrupted() (bool, error) {
 	return false, nil
 }
 
-func (*GoDoors) Printf(f string, args ...any) error {
+func (g *GoDoors) Printf(f string, args ...any) error {
+	if g.bright {
+		return g.echo("%s", brighten(f, args...))
+	}
+	return g.echo(f, args...)
+}
+
+// echo writes what the caller types, which keeps the prompt's color.
+func (*GoDoors) echo(f string, args ...any) error {
 	_, e := fmt.Fprintf(gd.Output(), f, args...)
 	return e
 }
@@ -106,10 +115,10 @@ func (g *GoDoors) readLine(deadline time.Time, secret bool) (string, error) {
 				line = strings.TrimSuffix(line, "/")
 				g.savedLine = line
 			}
-			return line, g.Printf("\r\n")
+			return line, g.echo("\r\n")
 		}
 		if !secret && g.commandMode && r == 18 && g.savedLine != "" {
-			return g.savedLine, g.Printf("%s\r\n", g.savedLine)
+			return g.savedLine, g.echo("%s\r\n", g.savedLine)
 		}
 		if k == gd.KeyEsc {
 			g.escaped = true
@@ -118,7 +127,7 @@ func (g *GoDoors) readLine(deadline time.Time, secret bool) (string, error) {
 		if r == 8 || r == 127 {
 			if len(b) > 0 {
 				b = b[:len(b)-1]
-				if e = g.Printf("\b \b"); e != nil {
+				if e = g.echo("\b \b"); e != nil {
 					return "", e
 				}
 			}
@@ -131,7 +140,7 @@ func (g *GoDoors) readLine(deadline time.Time, secret bool) (string, error) {
 			if secret {
 				echo = '*'
 			}
-			if e = g.Printf("%c", echo); e != nil {
+			if e = g.echo("%c", echo); e != nil {
 				return "", e
 			}
 		}
@@ -148,6 +157,7 @@ type Session struct {
 	Deadline             time.Time
 	Now                  func() time.Time
 	Classic, ANSI, Local bool
+	Bright               bool // color text by meaning instead of with the DOS colors
 	Music                bool // positively identified CTerm-compatible terminal
 }
 
@@ -160,6 +170,10 @@ func (s Session) Run() (runErr error) {
 		}
 	}()
 
+	s.Bright = s.Bright && s.ANSI
+	if terminal, ok := s.Terminal.(*GoDoors); ok {
+		terminal.bright = s.Bright
+	}
 	if s.Classic && s.ANSI {
 		defer s.Terminal.Printf("\x1b[r\x1b[25;1H\x1b[0m\r\n")
 	}

@@ -5,10 +5,13 @@ import (
 	"github.com/robbiew/yankeetrader/internal/game"
 	"github.com/robbiew/yankeetrader/internal/store"
 	"io"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
 )
+
+var sgr = regexp.MustCompile(`\x1b\[[0-9;]*m`)
 
 type scripted struct {
 	lines  []string
@@ -24,6 +27,11 @@ func (s *scripted) ReadLine(time.Time) (string, error) {
 	return v, nil
 }
 func (s *scripted) Printf(f string, a ...any) error {
+	// Every message any test reaches must read the same in the bright scheme.
+	plain := sgr.ReplaceAllString(fmt.Sprintf(f, a...), "")
+	if bright := sgr.ReplaceAllString(brighten(f, a...), ""); bright != plain {
+		return fmt.Errorf("bright scheme changed %q to %q", plain, bright)
+	}
 	_, e := fmt.Fprintf(&s.output, f, a...)
 	return e
 }

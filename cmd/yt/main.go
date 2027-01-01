@@ -43,6 +43,7 @@ func run() error {
 	genesisPorts := flag.Int("genesis-ports", 300, "initial Genesis threshold: 0 disables; 20..300; omitted defaults to 300")
 	local := flag.String("local", "", "local player name")
 	compact := flag.Bool("compact", false, "skip DOS startup and use the compact command interface")
+	colors := flag.String("colors", "classic", "ANSI color scheme: classic (DOS colors) or bright (colors by meaning)")
 	ascii := flag.Bool("ascii", false, "disable ANSI color and cursor control")
 	drop := flag.String("drop", "", "Door32 drop-file directory or DOORDROP.INI file (default $DOORDROP_INI)")
 	system := flag.String("system", "bbs", "stable BBS identity namespace")
@@ -53,6 +54,9 @@ func run() error {
 	}
 	if flag.NArg() != 0 {
 		return errors.New("unexpected arguments; use -help")
+	}
+	if *colors != "classic" && *colors != "bright" {
+		return errors.New("-colors must be classic or bright")
 	}
 	resetConfigured := false
 	flag.Visit(func(f *flag.Flag) {
@@ -211,7 +215,7 @@ func run() error {
 	}
 	defer gd.CloseSession()
 	music := ansi && sound && gd.IsCTerm()
-	return (door.Session{Music: music, RealName: realName, Classic: !*compact, ANSI: ansi, Local: *drop == "", Store: st, Terminal: &door.GoDoors{}, Identity: identity, Alias: alias, Deadline: time.Now().Add(time.Duration(minutes) * time.Minute)}).Run()
+	return (door.Session{Music: music, RealName: realName, Classic: !*compact, ANSI: ansi, Bright: *colors == "bright", Local: *drop == "", Store: st, Terminal: &door.GoDoors{}, Identity: identity, Alias: alias, Deadline: time.Now().Add(time.Duration(minutes) * time.Minute)}).Run()
 }
 
 // doorDropIdentity maps DOORDROP.INI 1.0 metadata to a player identity. USER_KEY

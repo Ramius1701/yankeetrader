@@ -115,7 +115,11 @@ func (s Session) refreshClassicClock(width, labelLen, typed, peak int) error {
 	// "Time: " + clock + "  " + label + " " + typed input.
 	prompt := 6 + width + 2 + labelLen + 1
 	if prompt+peak < 80 {
-		fmt.Fprintf(&b, "\r\x1b[6C\x1b[0;32m%-*s\x1b[%dC", width, left, prompt-6-width+typed)
+		color := "32"
+		if s.Bright {
+			color = brightValue
+		}
+		fmt.Fprintf(&b, "\r\x1b[6C\x1b[0;%sm%-*s\x1b[%dC", color, width, left, prompt-6-width+typed)
 	}
 	if b.Len() == 0 {
 		return nil
@@ -229,6 +233,9 @@ func resurrectionTitle() []byte {
 
 func (s *Session) classicStartup() (int, error) {
 	cells := resurrectionTitle()
+	if s.Bright {
+		brightTitle(cells)
+	}
 	if !s.Local {
 		cellText(cells, 1, 1, 80, "")
 	}
@@ -436,6 +443,9 @@ func (s Session) classicInstructions() error {
 				}
 			}
 		}
+		if s.Bright {
+			line = "\x1b[0;37m" + line // prose, not messages to color by meaning
+		}
 		if err := s.classicText(line + "\r\n"); err != nil {
 			return err
 		}
@@ -515,6 +525,9 @@ func (s Session) classicInfo(w *game.World, id int, pause bool) error {
 	if !pause {
 		cellText(cells, 24, 1, 80, "")
 	}
+	if s.Bright {
+		brightInfo(cells)
+	}
 	s.status(cells, p.Alias)
 	return s.drawClassic(cells)
 }
@@ -568,6 +581,9 @@ func (s Session) classicSector(w *game.World, id int) error {
 func (s Session) classicHelp(alias string) error {
 	cells := template("main-help")
 	cellText(cells, 24, 1, 80, "")
+	if s.Bright {
+		brightHelp(cells)
+	}
 	s.status(cells, alias)
 	if err := s.drawClassic(cells); err != nil {
 		return err

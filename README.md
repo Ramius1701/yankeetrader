@@ -227,7 +227,7 @@ claim of complete DOS parity or live BBS acceptance; see
 | **Combat** | Confirmed planetary ground assaults and ship fighter attacks, routed missiles and retaliation, confirmed plasma launches with bounded black-hole routing, planetary bombardment and destruction, sector-fighter deployment/recovery, reinforcement, breach combat, surrender and escape; death, loot, port settlement, replacement ships and minefields. |
 | **Mercenaries and Xannor** | Mercenary bribery/recruitment, tax-funded hiring, daily routes, desertion and base restoration; Xannor HQ/home restoration, reclaim battles, bounded mobile groups, combat aftermath and ship-bound revenge. Direct Xannor fighter casualties can earn capped turn bonuses; HQ victories award up to 1,000,000 exact credits and publish a victory notice. |
 | **Computer and communication** | Rankings, commerce and planet reports, planet/port finders, trading forecasts, direct/team/broadcast radio and message history; spies report mines, planets, defenses, ships and login-local disruptions. Newspaper coverage includes logins, planet/team creation, combat outcomes, daily events, HQ victories and confirmed public broadcasts. |
-| **Presentation and door sessions** | DOS-style menus, ANSI/CP437 or plain text, compact commands, local play, Door32 sessions and DOORDROP.INI 1.0 sessions. Exit music is enabled for detected SyncTERM/CTerm terminals unless a DOORDROP.INI caller has muted sound. |
+| **Presentation and door sessions** | DOS-style menus, classic DOS or brighter colors, ANSI/CP437 or plain text, compact commands, local play, Door32 sessions and DOORDROP.INI 1.0 sessions. Exit music is enabled for detected SyncTERM/CTerm terminals unless a DOORDROP.INI caller has muted sound. |
 
 **Multi-caller simulation completed:** six concurrent simulated BBS callers played
 through Door32 processes to a configured 20-port Genesis victory, including
@@ -334,6 +334,14 @@ and first command menus. Use an 80×25 ANSI terminal for the recovered colors an
 layout. Local terminals receive UTF-8 box characters; ANSI BBS callers receive
 raw CP437. Door32's emulation field selects the remote display; `-ascii` forces
 plain text. No terminal-size probes are required.
+
+`-colors bright` replaces the dim DOS red and green with colors by meaning: dark
+cyan labels, white numbers and typed input, cyan names and prompts, yellow
+choices such as warps, menu keys and goods for sale, green results, and red
+warnings, combat and refusals. The text is identical in both schemes, and the
+opening artwork keeps its own colors. Add the option to the door's command line
+to use it. The default, `-colors classic`, keeps the recovered DOS colors. Saves
+are unaffected.
 
 Press a key at the title, then a separate key after the opening artwork. Each
 page stays visible until its own keypress. New players enter an in-game alias (Enter uses the
