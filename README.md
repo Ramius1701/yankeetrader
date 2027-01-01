@@ -596,6 +596,14 @@ The door also reads [DOORDROP.INI 1.0](https://github.com/SynchronetBBS/sbbs/blo
 - **Sound:** `PREF_SOUND=0` turns off the exit music.
 - **Transport:** configure the door for CP437 text (not "Support UTF-8") and `COMM_TYPE=stdio` on Linux/macOS, or `stdio` or `socket` on Windows. GoDoors rejects other connection types and character sets with an error instead of garbling the session. New players' default in-game alias is `USER_REALNAME` when the BBS sends it, otherwise `USER_ALIAS`.
 
+On RedialBBS, `-report-scores` sends the caller's score to the board's door kit
+when the session ends, including after a hang-up, so it appears in the board's
+door scores and on its website. The score is the one `RANK` shows; a season
+winner's saved result is sent instead. RedialBBS keeps each caller's best score,
+so its list is all-time rather than the current season. The season and port count
+are sent, never the in-game alias. The option does nothing on other systems. A board that does
+not answer delays exit by at most three seconds and never affects the save.
+
 GoDoors handles standard I/O on macOS/Linux and inherited Door32 sockets on supported Windows hosts. On Linux and macOS the game also accepts ViSiON/3 socket launches with `DOOR_SOCKET_FD=3` and a connected Unix stream endpoint. Leave this variable unset for stdio or PTY launches. Linux/macOS sessions accept unused Door32 communication handles such as `-1`, using the BBS-provided standard I/O streams. Rebuild older binaries with the GoDoors revision below to pick up this startup fix. The door honors the drop file's remaining session time (1–1,440 minutes). The DOS-style interface supports ANSI/CP437 and plain text; `-compact` retains the original printable-ASCII command interface. Neither requires terminal probing.
 
 Door sessions never depend on cursor save/restore (neither `ESC 7`/`ESC 8` nor `CSI s`/`CSI u`). Some terminals and BBS stdio bridges drop restore, which used to scramble the opening art and leave typing stranded after the prompt's live clock (reported from SyncTERM through a stdio-mode door). The opening art no longer contains save/restore. Remote callers' prompt clock is redrawn using only carriage return and relative cursor-forward moves, and it pauses once a typed command reaches the right margin. The local console also keeps its status-row clock. `scripts/smoke_prompt_clock.py` drives a Door32 stdio session against a terminal model that honors no save/restore at all.

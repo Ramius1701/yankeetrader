@@ -157,8 +157,9 @@ type Session struct {
 	Deadline             time.Time
 	Now                  func() time.Time
 	Classic, ANSI, Local bool
-	Bright               bool // color text by meaning instead of with the DOS colors
-	Music                bool // positively identified CTerm-compatible terminal
+	Bright               bool                      // color text by meaning instead of with the DOS colors
+	OnGenesis            func(game.GenesisReceipt) // optional; called once this caller's reset is saved
+	Music                bool                      // positively identified CTerm-compatible terminal
 }
 
 func (s Session) Run() (runErr error) {

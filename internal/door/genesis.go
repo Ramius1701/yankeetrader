@@ -38,6 +38,9 @@ func (s Session) genesis(args []string, pending *[]string) (done bool, err error
 	if err != nil && !errors.As(err, &committed) {
 		return false, err
 	}
+	if s.OnGenesis != nil {
+		s.OnGenesis(out)
+	}
 	return true, s.genesisReceipt(out, err)
 }
 func (s Session) genesisReceipt(out game.GenesisReceipt, err error) error {

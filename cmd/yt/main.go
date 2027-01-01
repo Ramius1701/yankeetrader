@@ -46,6 +46,7 @@ func run() error {
 	colors := flag.String("colors", "classic", "ANSI color scheme: classic (DOS colors) or bright (colors by meaning)")
 	ascii := flag.Bool("ascii", false, "disable ANSI color and cursor control")
 	drop := flag.String("drop", "", "Door32 drop-file directory or DOORDROP.INI file (default $DOORDROP_INI)")
+	reportScores := flag.Bool("report-scores", false, "report the caller's score to the RedialBBS door kit when the session ends")
 	system := flag.String("system", "bbs", "stable BBS identity namespace")
 	flag.Parse()
 	if *showVersion {
@@ -215,7 +216,11 @@ func run() error {
 	}
 	defer gd.CloseSession()
 	music := ansi && sound && gd.IsCTerm()
-	return (door.Session{Music: music, RealName: realName, Classic: !*compact, ANSI: ansi, Bright: *colors == "bright", Local: *drop == "", Store: st, Terminal: &door.GoDoors{}, Identity: identity, Alias: alias, Deadline: time.Now().Add(time.Duration(minutes) * time.Minute)}).Run()
+	session := door.Session{Music: music, RealName: realName, Classic: !*compact, ANSI: ansi, Bright: *colors == "bright", Local: *drop == "", Store: st, Terminal: &door.GoDoors{}, Identity: identity, Alias: alias, Deadline: time.Now().Add(time.Duration(minutes) * time.Minute)}
+	if *reportScores {
+		return runReportingScore(session)
+	}
+	return session.Run()
 }
 
 // doorDropIdentity maps DOORDROP.INI 1.0 metadata to a player identity. USER_KEY
