@@ -46,6 +46,7 @@ func run() error {
 	colors := flag.String("colors", "classic", "ANSI color scheme: classic (DOS colors) or bright (colors by meaning)")
 	ascii := flag.Bool("ascii", false, "disable ANSI color and cursor control")
 	drop := flag.String("drop", "", "Door32 drop-file directory or DOORDROP.INI file (default $DOORDROP_INI)")
+	liveAlerts := flag.Bool("live-alerts", false, "show new radio messages, attacks and lost ports while the command prompt waits")
 	reportScores := flag.Bool("report-scores", false, "report the caller's score to the RedialBBS door kit when the session ends")
 	system := flag.String("system", "bbs", "stable BBS identity namespace")
 	flag.Parse()
@@ -216,7 +217,7 @@ func run() error {
 	}
 	defer gd.CloseSession()
 	music := ansi && sound && gd.IsCTerm()
-	session := door.Session{Music: music, RealName: realName, Classic: !*compact, ANSI: ansi, Bright: *colors == "bright", Local: *drop == "", Store: st, Terminal: &door.GoDoors{}, Identity: identity, Alias: alias, Deadline: time.Now().Add(time.Duration(minutes) * time.Minute)}
+	session := door.Session{Music: music, RealName: realName, Classic: !*compact, ANSI: ansi, Bright: *colors == "bright", Alerts: *liveAlerts, Local: *drop == "", Store: st, Terminal: &door.GoDoors{}, Identity: identity, Alias: alias, Deadline: time.Now().Add(time.Duration(minutes) * time.Minute)}
 	if *reportScores {
 		return runReportingScore(session)
 	}

@@ -626,6 +626,8 @@ jobs:
           python scripts/simulate_bbs_campaign.py --out "$env:RUNNER_TEMP/yt-multicaller" --seed 146
       - name: Kill playing doors while another program reads the save
         run: python scripts/check_door_kills.py --out "$env:RUNNER_TEMP/yt-kills"
+      - name: Show live alerts to a waiting caller
+        run: python scripts/check_live_alerts.py --out "$env:RUNNER_TEMP/yt-alerts"
 
   multicaller:
     name: Multi-caller Door32 victory campaign

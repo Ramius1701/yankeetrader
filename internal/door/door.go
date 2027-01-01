@@ -27,6 +27,7 @@ type GoDoors struct {
 	escaped     bool
 	commandMode bool
 	savedLine   string
+	typed       string                      // input so far, for onIdle to draw again
 	onIdle      func(typed, peak int) error // peak: longest input during this read
 	pending     []inputKey
 	readKey     func(time.Duration) (rune, gd.Key, error)
@@ -101,6 +102,7 @@ func (g *GoDoors) readLine(deadline time.Time, secret bool) (string, error) {
 			return "", errors.New("session time expired")
 		}
 		if errors.Is(e, gd.ErrInputTimeout) && g.onIdle != nil {
+			g.typed = string(b)
 			if err := g.onIdle(len(b), peak); err != nil {
 				return "", err
 			}
@@ -157,6 +159,7 @@ type Session struct {
 	Deadline             time.Time
 	Now                  func() time.Time
 	Classic, ANSI, Local bool
+	Alerts               bool                      // show radio, attacks and lost ports while the prompt waits
 	Bright               bool                      // color text by meaning instead of with the DOS colors
 	OnGenesis            func(game.GenesisReceipt) // optional; called once this caller's reset is saved
 	Music                bool                      // positively identified CTerm-compatible terminal
@@ -330,27 +333,51 @@ func (s Session) Run() (runErr error) {
 		}
 		if len(pending) == 0 {
 			clockWidth, labelLen := 0, 0
-			if s.Classic {
+			prompt := func() error {
+				if !s.Classic {
+					return s.Terminal.Printf("\r\nSector %d | %d credits | %d turns > ", p.Sector, p.Credits, p.Turns)
+				}
 				label := "Main Command (?=Help)?"
 				if computer {
 					label = "Computer command (?=help)?"
 				}
 				if s.ANSI {
-					if e = s.Terminal.Printf("\x1b[0;32m"); e != nil {
-						return e
+					if err := s.Terminal.Printf("\x1b[0;32m"); err != nil {
+						return err
 					}
 				}
 				left := s.timeLeft()
 				clockWidth, labelLen = len(left), len(label)
-				e = s.Terminal.Printf("\r\nTime: %s  %s ", left, label)
-			} else {
-				e = s.Terminal.Printf("\r\nSector %d | %d credits | %d turns > ", p.Sector, p.Credits, p.Turns)
+				return s.Terminal.Printf("\r\nTime: %s  %s ", left, label)
 			}
-			if e != nil {
+			if e = prompt(); e != nil {
 				return e
 			}
-			if terminal, ok := s.Terminal.(*GoDoors); ok && s.Classic && s.ANSI {
+			if terminal, ok := s.Terminal.(*GoDoors); ok && (s.Alerts || s.Classic && s.ANSI) {
+				known := newAlertState(w, p)
 				terminal.onIdle = func(typed, peak int) error {
+					if s.Alerts {
+						shown, err := s.liveAlerts(id, known, func() error {
+							// Erase the waiting prompt unless it may have wrapped.
+							if s.Classic && s.ANSI && 6+clockWidth+2+labelLen+1+peak < 80 {
+								return s.Terminal.Printf("\r\x1b[K")
+							}
+							return s.Terminal.Printf("\r\n")
+						})
+						if err != nil {
+							return err
+						}
+						if shown {
+							p = known.player
+							if err = prompt(); err != nil {
+								return err
+							}
+							return terminal.echo("%s", terminal.typed)
+						}
+					}
+					if !s.Classic || !s.ANSI {
+						return nil
+					}
 					return s.refreshClassicClock(clockWidth, labelLen, typed, peak)
 				}
 			}

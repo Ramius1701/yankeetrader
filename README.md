@@ -343,6 +343,15 @@ opening artwork keeps its own colors. Add the option to the door's command line
 to use it. The default, `-colors classic`, keeps the recovered DOS colors. Saves
 are unaffected.
 
+`-live-alerts` shows what other callers do to you while the command prompt waits,
+usually within a second or two: new radio messages, including port-sale notices, attacks on
+your ship and deployed sector fighters, and your ship's destruction. The prompt
+and anything already typed are then drawn again. Attackers are named only where
+the newspaper names them, and messages shown are marked as read. Alerts wait
+while you are inside another screen or question, and attacks on planets are not
+announced. The option is off by default and changes no rules or saves.
+`scripts/check_live_alerts.py` tests it on Windows with two real callers.
+
 Press a key at the title, then a separate key after the opening artwork. Each
 page stays visible until its own keypress. New players enter an in-game alias (Enter uses the
 Door32 or DOORDROP.INI real name, or the local name), confirm with `Y`, and choose whether to read
